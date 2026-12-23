@@ -4,6 +4,7 @@
 import type { MentorTeamResultsPageData } from "@/features/mentor-team-results/load-mentor-team-results";
 import type { MentorMemberRow } from "@/features/mentor-team-results/member-rows";
 import type { TeamProgress } from "@/features/mentor-inventory-progress/inventory-progress";
+import { compactPeriodLabels } from "@/features/results/period-axis-labels";
 
 /** How many published team periods the trend chart shows (the selected one and the ones before it). */
 export const TREND_PERIODS = 4;
@@ -101,5 +102,95 @@ export function inventorySummary(
     comparedMemberCount: progress.comparedMemberCount,
     memberCount: progress.members.length,
     bestSections: progress.bestSections.map((section) => section.section),
+  };
+}
+
+/** One sprint on the "Ekibin nasıl gidiyor?" chart. */
+export type TeamTrendPoint = {
+  periodId: string;
+  label: string;
+  fullLabel: string;
+  score: number;
+};
+
+/** "Ekibin nasıl gidiyor?" (Efe, 23 Ara): the team average over the sprints and who moved most. */
+export type TeamTrend = {
+  /** Sprints with a team average, oldest first. */
+  points: TeamTrendPoint[];
+  /** Change between each sprint and the one before it (points.length - 1 items). */
+  steps: number[];
+  /** Change of the last sprint against the one before; null with one sprint. */
+  lastChange: number | null;
+  /** How many sprints in a row the average has been rising, counting the last one (0 when it did not rise). */
+  risingSprints: number;
+  /** Last sprint against the first one; null with fewer than two sprints. */
+  total: number | null;
+  /** Members whose overall score rose most between the first and the last sprint, highest first. */
+  improvers: { id: string; name: string; change: number }[];
+  /** Short label of the sprint the improvers are measured from. */
+  improversSince: string | null;
+};
+
+export const TOP_IMPROVERS = 3;
+
+export function teamTrend(
+  trend: readonly TeamSnapshot[],
+  limit = TOP_IMPROVERS,
+): TeamTrend {
+  const labels = compactPeriodLabels(trend.map((snapshot) => snapshot.label));
+  const scored = trend.flatMap((snapshot, index) =>
+    snapshot.overall === null
+      ? []
+      : [{ snapshot, label: labels[index] ?? snapshot.label }],
+  );
+  const points = scored.map(({ snapshot, label }) => ({
+    periodId: snapshot.periodId,
+    label,
+    fullLabel: snapshot.label,
+    score: snapshot.overall as number,
+  }));
+  const steps = points
+    .slice(1)
+    .map(
+      (point, index) =>
+        scoreChange(point.score, points[index]!.score) as number,
+    );
+
+  let rises = 0;
+  for (
+    let index = steps.length - 1;
+    index >= 0 && steps[index]! > 0;
+    index -= 1
+  )
+    rises += 1;
+
+  const first = scored.find(({ snapshot }) => snapshot.members !== null);
+  const last = trend.at(-1);
+  const improvers =
+    first && last?.members && first.snapshot.periodId !== last.periodId
+      ? [...memberChanges(last.members, first.snapshot.members)]
+          .flatMap(([id, change]) => {
+            const member = last.members!.find((row) => row.id === id);
+            return change !== null && change > 0 && member
+              ? [{ id, name: member.name, change }]
+              : [];
+          })
+          .sort(
+            (a, b) => b.change - a.change || a.name.localeCompare(b.name, "tr"),
+          )
+          .slice(0, limit)
+      : [];
+
+  return {
+    points,
+    steps,
+    lastChange: steps.at(-1) ?? null,
+    risingSprints: rises > 0 ? rises + 1 : 0,
+    total:
+      points.length >= 2
+        ? scoreChange(points.at(-1)!.score, points[0]!.score)
+        : null,
+    improvers,
+    improversSince: improvers.length > 0 && first ? first.label : null,
   };
 }

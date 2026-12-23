@@ -10,6 +10,7 @@ import {
   memberChanges,
   scoreChange,
   teamSnapshot,
+  teamTrend,
   trendPeriodIds,
 } from "./mentor-overview";
 
@@ -131,5 +132,98 @@ describe("inventorySummary", () => {
       memberCount: 3,
       bestSections: ["İletişim", "Takım"],
     });
+  });
+});
+
+describe("teamTrend", () => {
+  const snap = (
+    periodId: string,
+    label: string,
+    overall: number | null,
+    members: MentorMemberRow[] | null = null,
+  ) => ({
+    periodId,
+    label,
+    overall,
+    self: null,
+    teammate: null,
+    mentor: null,
+    members,
+  });
+
+  it("counts the rising sprints, the steps and the total since the first sprint", () => {
+    const trend = teamTrend([
+      snap("p1", "Sprint 1", 3.4),
+      snap("p2", "Sprint 2", 3.6),
+      snap("p3", "Sprint 3", 3.7),
+    ]);
+    expect(trend.points.map((point) => point.score)).toEqual([3.4, 3.6, 3.7]);
+    expect(trend.steps).toEqual([0.2, 0.1]);
+    expect(trend.lastChange).toBe(0.1);
+    expect(trend.risingSprints).toBe(3);
+    expect(trend.total).toBe(0.3);
+  });
+
+  it("stops the rising run at a fall and skips sprints without a team average", () => {
+    const trend = teamTrend([
+      snap("p1", "Sprint 1", 3.6),
+      snap("p2", "Sprint 2", 3.2),
+      snap("p3", "Sprint 3", null),
+      snap("p4", "Sprint 4", 3.5),
+    ]);
+    expect(trend.points.map((point) => point.periodId)).toEqual([
+      "p1",
+      "p2",
+      "p4",
+    ]);
+    expect(trend.risingSprints).toBe(2);
+    expect(trend.total).toBe(-0.1);
+  });
+
+  it("has no change with one sprint", () => {
+    const trend = teamTrend([snap("p1", "Sprint 1", 3)]);
+    expect(trend).toMatchObject({
+      steps: [],
+      lastChange: null,
+      risingSprints: 0,
+      total: null,
+      improvers: [],
+    });
+  });
+
+  it("lists the members who rose most since the first sprint, at most three, only rises", () => {
+    const first = [
+      member("a", 3),
+      member("b", 3),
+      member("c", 3),
+      member("d", 3),
+      member("e", 3),
+    ];
+    const last = [
+      member("a", 3.6),
+      member("b", 3.5),
+      member("c", 3.2),
+      member("d", 3.1),
+      member("e", 2.8),
+    ];
+    const trend = teamTrend([
+      snap("p1", "Sprint 1", 3, first),
+      snap("p2", "Sprint 2", 3.2, last),
+    ]);
+    expect(trend.improvers).toEqual([
+      { id: "a", name: "a", change: 0.6 },
+      { id: "b", name: "b", change: 0.5 },
+      { id: "c", name: "c", change: 0.2 },
+    ]);
+    expect(trend.improversSince).toBe("S1");
+  });
+
+  it("has no improvers when the members were not read", () => {
+    expect(
+      teamTrend([
+        snap("p1", "Sprint 1", 3),
+        snap("p2", "Sprint 2", 3.2, [member("a", 3)]),
+      ]).improvers,
+    ).toEqual([]);
   });
 });

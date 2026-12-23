@@ -20,7 +20,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Delta } from "@/components/ui-kit/change-bars";
-import { LineChart, type LineSeries } from "@/components/ui-kit/line-chart";
 import { LinkButton } from "@/components/ui-kit/link-button";
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { PageHeader } from "@/components/ui-kit/page-header";
@@ -28,7 +27,6 @@ import { PeriodSelect } from "@/components/ui-kit/period-select";
 import { ScoreBar } from "@/components/ui-kit/score-bar";
 import type { FormsSummary } from "@/features/participant-overview/overview";
 import { formatScore } from "@/features/results/calculate-results";
-import { compactPeriodLabels } from "@/features/results/period-axis-labels";
 import { sprintChoiceLabel } from "@/features/results/program-name";
 import type { ActionResult } from "@/lib/action-result";
 import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
@@ -36,9 +34,11 @@ import { RATER_COLORS } from "@/lib/ui-kit/chart-colors";
 import {
   memberChanges,
   scoreChange,
+  teamTrend,
   type InventorySummary,
   type TeamSnapshot,
 } from "./mentor-overview";
+import { TeamTrendCard } from "./team-trend-card";
 
 export const MENTOR_OVERVIEW_PATH = "/mentor-genel-bakis";
 export const PERIOD_PARAM = "donem";
@@ -100,23 +100,26 @@ export function MentorOverviewView({
         actions={periodSelect}
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Efe (23 Ara, "çok fazla boşluk"): cards in a row are the same height (no items-start) and fill it. */}
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
         <FormsCard forms={forms} />
         <ClosingCard forms={forms} />
-        <TeamScoreCard team={team} current={current} previous={previous} />
         <InventoryCard inventory={inventory} />
       </div>
 
       {current ? (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <TrendCard trend={teamData?.trend ?? []} />
+        <div className="grid gap-5 lg:grid-cols-2">
+          <TeamTrendCard
+            trend={teamTrend(teamData?.trend ?? [])}
+            teamResultsHref={`/ekip-sonuclarim?${new URLSearchParams({ [PERIOD_PARAM]: current.periodId })}`}
+          />
           <TypesCard current={current} previous={previous} />
         </div>
       ) : null}
 
       <div className="flex flex-col gap-4">
         <h2 className="text-h3">Ayrıntılar</h2>
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)]">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)]">
           <MembersCard current={current} previous={previous} />
           <NewsCard news={news} />
         </div>
@@ -196,50 +199,6 @@ function ClosingCard({ forms }: { forms: ActionResult<FormsSummary | null> }) {
   );
 }
 
-function TeamScoreCard({
-  team,
-  current,
-  previous,
-}: {
-  team: ActionResult<MentorTeamOverview>;
-  current: TeamSnapshot | null;
-  previous: TeamSnapshot | null;
-}) {
-  const change = current
-    ? scoreChange(current.overall, previous?.overall)
-    : null;
-  return (
-    <Card className="min-w-0 gap-3">
-      <CardHeader>
-        <CardTitle as="h2" className="text-base">
-          Ekip ortalaması
-        </CardTitle>
-        {current ? (
-          <>
-            <p className="font-heading text-3xl font-semibold tabular-nums">
-              {current.overall === null ? "—" : formatScore(current.overall)}
-              <span className="ml-1 text-base font-normal text-[var(--text-secondary)]">
-                / 5
-              </span>
-            </p>
-            <CardDescription>
-              {sprintChoiceLabel(current.label)}
-            </CardDescription>
-          </>
-        ) : team.ok ? (
-          <CardDescription>Yayımlanmış ekip sonucu yok.</CardDescription>
-        ) : null}
-      </CardHeader>
-      <CardContent className="mt-auto flex flex-col gap-3">
-        {!team.ok ? <ErrorText message={team.message} /> : null}
-        {change !== null ? (
-          <Delta value={change} suffix="önceki sprinte göre" />
-        ) : null}
-      </CardContent>
-    </Card>
-  );
-}
-
 function InventoryCard({
   inventory,
 }: {
@@ -285,82 +244,6 @@ function InventoryCard({
   );
 }
 
-function TrendCard({ trend }: { trend: readonly TeamSnapshot[] }) {
-  const labels = compactPeriodLabels(trend.map((point) => point.label));
-  const series: LineSeries[] = [
-    {
-      name: "Genel",
-      color: "var(--chart-single)",
-      values: trend.map((point) => point.overall),
-    },
-    ...TYPE_ROWS.map((row) => ({
-      name: row.label,
-      color: RATER_COLORS[row.key],
-      values: trend.map((point) => point[row.key]),
-      dashed: true,
-    })),
-  ];
-  const latest = trend.at(-1);
-  return (
-    <Card className="min-w-0">
-      <CardHeader>
-        <CardTitle as="h2">Ekibin sprintlere göre puanı</CardTitle>
-        <CardDescription>
-          Son {trend.length} yayımlanmış sprint · puan 0–5
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {trend.length > 1 ? (
-          <>
-            <ul
-              className="flex flex-wrap gap-x-4 gap-y-1 text-sm"
-              aria-hidden="true"
-            >
-              {series.map((line) => (
-                <li
-                  key={line.name}
-                  className="inline-flex items-center gap-1.5"
-                >
-                  <span
-                    className="inline-block h-0.5 w-4"
-                    style={{ background: line.color }}
-                  />
-                  {line.name}
-                </li>
-              ))}
-            </ul>
-            {/* Draws in from the left on first load (globals.css overview-trend-rise). */}
-            <div className="overview-trend-rise">
-              <LineChart
-                labels={labels}
-                series={series}
-                min={0}
-                max={5}
-                width={520}
-                height={220}
-                label={`Ekibin genel puanı: ${trend
-                  .map(
-                    (point, index) =>
-                      `${labels[index]} ${point.overall === null ? "—" : formatScore(point.overall)}`,
-                  )
-                  .join(", ")}`}
-              />
-            </div>
-          </>
-        ) : (
-          <p className="text-sm text-[var(--text-secondary)]">
-            İkinci sprint yayımlanınca ekibin puan çizgisi burada görünür
-            {latest?.overall != null
-              ? ` (şimdilik ${formatScore(latest.overall)})`
-              : ""}
-            .
-          </p>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
 function TypesCard({
   current,
   previous,
@@ -376,7 +259,8 @@ function TypesCard({
           Ekip ortalaması · {sprintChoiceLabel(current.label)}
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+      {/* Fills the row's height: the bars spread out, the button stays at the bottom. */}
+      <CardContent className="flex flex-1 flex-col justify-between gap-6">
         {TYPE_ROWS.map((row) => {
           const change = scoreChange(current[row.key], previous?.[row.key]);
           return (
@@ -391,12 +275,14 @@ function TypesCard({
             />
           );
         })}
-        <LinkButton
-          href={`/ekip-sonuclarim?${new URLSearchParams({ [PERIOD_PARAM]: current.periodId })}`}
-          arrow
-        >
-          Ekip sonuçları
-        </LinkButton>
+        <div className="mt-auto">
+          <LinkButton
+            href={`/ekip-sonuclarim?${new URLSearchParams({ [PERIOD_PARAM]: current.periodId })}`}
+            arrow
+          >
+            Ekip sonuçları
+          </LinkButton>
+        </div>
       </CardContent>
     </Card>
   );
