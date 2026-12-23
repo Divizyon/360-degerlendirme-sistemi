@@ -44,8 +44,29 @@ describe("SAMPLE_RESULTS_SUMMARY", () => {
     expect(sample.columns.map((column) => formatScore(column.score ?? 0))).toEqual(["4,19", "4,31", "4,08", "3,94"]);
   });
 
+  it("score cards: natural sprint order with score, people and participation", () => {
+    expect(
+      sample.cards.map((card) => [
+        card.name,
+        card.people,
+        formatScore(card.score ?? 0),
+        card.participation.percent,
+        `${card.participation.submitted}/${card.participation.expected}`,
+      ]),
+    ).toEqual([
+      ["360 Programı", 6, "4,31", 92, "24/26"],
+      ["İzleme", 5, "4,08", 85, "17/20"],
+      ["Marketplace", 8, "4,19", 88, "46/52"],
+      ["Günlük", 4, "3,94", 79, "11/14"],
+    ]);
+    for (const card of sample.cards) {
+      const column = sample.columns.find((item) => item.sprintId === card.sprintId);
+      expect(card.delta).toBe(column?.delta);
+    }
+  });
+
   it("does not point at real sprints or periods", () => {
-    for (const column of sample.columns) {
+    for (const column of [...sample.columns, ...sample.cards]) {
       expect(column.href).toBeNull();
       expect(column.sprintId).toBeLessThan(0);
     }

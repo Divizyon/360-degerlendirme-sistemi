@@ -12,12 +12,15 @@ const PERIODS = [
 ];
 const CURRENT = PERIODS[PERIODS.length - 1];
 
-/** Sprint çizgileri: son 4 dönemin puanı (eskiden yeniye), kişi sayısı ve gösterilen dönemin formları. */
+/**
+ * Sprint çizgileri, sprint başlangıcı sırasında (kartlar bu sırayla dizilir): son 4 dönemin puanı (eskiden yeniye),
+ * kişi sayısı ve gösterilen dönemin formları (toplam 98 / 112).
+ */
 const LINES = [
-  { sprintId: -11, name: "Marketplace", people: 8, scores: [3.95, 3.99, 4.05, 4.19], submitted: 35, expected: 40 },
-  { sprintId: -12, name: "360 Programı", people: 6, scores: [4.1, 4.15, 4.2, 4.31], submitted: 26, expected: 30 },
-  { sprintId: -13, name: "İzleme", people: 5, scores: [3.97, 4.0, 4.03, 4.08], submitted: 21, expected: 24 },
-  { sprintId: -14, name: "Günlük", people: 4, scores: [4.07, 4.06, 4.04, 3.94], submitted: 16, expected: 18 },
+  { sprintId: -12, name: "360 Programı", people: 6, scores: [4.1, 4.15, 4.2, 4.31], submitted: 24, expected: 26 },
+  { sprintId: -13, name: "İzleme", people: 5, scores: [3.97, 4.0, 4.03, 4.08], submitted: 17, expected: 20 },
+  { sprintId: -11, name: "Marketplace", people: 8, scores: [3.95, 3.99, 4.05, 4.19], submitted: 46, expected: 52 },
+  { sprintId: -14, name: "Günlük", people: 4, scores: [4.07, 4.06, 4.04, 3.94], submitted: 11, expected: 14 },
 ];
 
 const rows: OverviewRow[] = LINES.flatMap((line) =>
@@ -48,8 +51,9 @@ const SAMPLE_OVERVIEW_DATA: ResultsOverviewData = {
 
 const model = buildResultsSummaryModel(SAMPLE_OVERVIEW_DATA);
 
-/** Örnek özet: sütunlar gerçek bir sprinte gitmesin diye bağlantısızdır (href null). */
+/** Örnek özet: sütunlar ve kartlar gerçek bir sprinte gitmesin diye bağlantısızdır (href null). */
 export const SAMPLE_RESULTS_SUMMARY: ResultsSummaryModel = {
   ...model,
   columns: model.columns.map((column) => ({ ...column, href: null })),
+  cards: model.cards.map((card) => ({ ...card, href: null })),
 };

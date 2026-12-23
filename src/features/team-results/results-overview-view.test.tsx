@@ -2,8 +2,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import type { ResultsSummaryModel, SprintColumn } from "./results-overview";
+import type { ResultsSummaryModel, SprintCard, SprintColumn } from "./results-overview";
 import { ResultsSummarySection, resultsSubtitle } from "./results-overview-view";
+import { SprintScoreCard, scoreBarPercent } from "./sprint-score-card";
 import { SprintSparkColumn } from "./sprint-spark-column";
 
 const months = (values: (number | null)[]) =>
@@ -19,6 +20,12 @@ const column = (overrides: Partial<SprintColumn>): SprintColumn => ({
   points: months([3.98, 4.02, 4.05, 4.19]),
   previousIndex: 2,
   href: "/donemler/sprint/1?donem=7",
+  ...overrides,
+});
+
+const card = (overrides: Partial<SprintCard>): SprintCard => ({
+  ...column({}),
+  participation: { percent: 92, submitted: 24, expected: 26 },
   ...overrides,
 });
 
@@ -47,6 +54,7 @@ const model: ResultsSummaryModel = {
       href: "/donemler/sprint/4?donem=7",
     }),
   ],
+  cards: [],
   periods: [{ iterationId: 7, name: "Aralık 2026" }],
   iterationId: 7,
 };
@@ -95,6 +103,69 @@ describe("ResultsSummarySection", () => {
   it("no columns: no empty grid", () => {
     const html = renderToStaticMarkup(<ResultsSummarySection model={{ ...model, columns: [] }} />);
     expect(html).not.toContain('aria-label="Sprintler"');
+    expect(html).not.toContain('aria-label="Sprint puanları"');
+  });
+
+  it("score cards: separate 4/2/1 grid below the big card, in the cards' order", () => {
+    const cards = [
+      card({ sprintId: 2, name: "360 Programı" }),
+      card({ sprintId: 4, name: "İzleme" }),
+      card({ sprintId: 1, name: "Marketplace" }),
+      card({ sprintId: 3, name: "Günlük" }),
+    ];
+    const html = renderToStaticMarkup(<ResultsSummarySection model={{ ...model, cards }} />);
+
+    const grid = html.indexOf('aria-label="Sprint puanları"');
+    expect(grid).toBeGreaterThan(html.indexOf("</section>", html.indexOf('aria-labelledby="sprint-summary-title"')));
+    expect(html).toContain('class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"');
+    const names = [...html.slice(grid).matchAll(/<article aria-label="([^"]+)"/g)].map((match) => match[1]);
+    expect(names).toEqual(["360 Programı", "İzleme", "Marketplace", "Günlük"]);
+  });
+});
+
+describe("SprintScoreCard", () => {
+  it("name, people, score / 5, green ▲ delta, bar, participation and a detail link", () => {
+    const html = renderToStaticMarkup(<SprintScoreCard card={card({ name: "360 Programı", score: 4.31, delta: 0.12 })} />);
+
+    expect(html).toContain("360 Programı");
+    expect(html).toContain("6 kişi");
+    expect(html).toContain(">4,31<");
+    expect(html).toContain("> / 5<");
+    expect(html).toMatch(/status-success-fg[^"]*"><span aria-hidden="true">▲ <\/span>0,12</);
+    expect(html).toContain('style="width:86%');
+    expect(html).toContain("Katılım %92");
+    expect(html).toContain("24 / 26 form");
+    expect(html).toContain('href="/donemler/sprint/1?donem=7"');
+    expect(html).toMatch(/<a [^>]*>Sprint detayı →<\/a>/);
+  });
+
+  it("falling: red ▼ with the absolute value", () => {
+    const html = renderToStaticMarkup(<SprintScoreCard card={card({ delta: -0.07, trend: "down" })} />);
+    expect(html).toMatch(/status-error-fg[^"]*"><span aria-hidden="true">▼ <\/span>0,07</);
+    expect(html).not.toContain("\u2212");
+  });
+
+  it("without a previous period the change is hidden; unknown people count is hidden", () => {
+    const html = renderToStaticMarkup(<SprintScoreCard card={card({ delta: null, trend: "none", people: null })} />);
+    expect(html).not.toContain("▲");
+    expect(html).not.toContain("▼");
+    expect(html).not.toContain("kişi");
+  });
+
+  it("sample data (href null): 'Sprint detayı →' is plain text, not a link", () => {
+    const html = renderToStaticMarkup(<SprintScoreCard card={card({ href: null })} />);
+    expect(html).not.toContain("<a ");
+    expect(html).toContain("Sprint detayı →");
+  });
+});
+
+describe("scoreBarPercent", () => {
+  it("score ÷ 5 as a percent, clamped; no score is 0", () => {
+    expect(scoreBarPercent(4.31)).toBeCloseTo(86.2);
+    expect(scoreBarPercent(5)).toBe(100);
+    expect(scoreBarPercent(6)).toBe(100);
+    expect(scoreBarPercent(-1)).toBe(0);
+    expect(scoreBarPercent(null)).toBe(0);
   });
 });
 

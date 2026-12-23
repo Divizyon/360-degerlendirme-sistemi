@@ -1,11 +1,12 @@
 // Sonuçlar sayfasının "Sprint sonuçları" özeti (086, CU-z8r3febjb0). Yukarıdan aşağıya: özet satırı (çok büyük genel
-// puan ortalaması, önceki döneme göre fark; sağda katılım ve ilerleme çubuğu) ve büyük kart (veriden üretilen başlık,
-// alt yazı, ince dikey çizgilerle ayrılmış sprint sütunları). Server Component; hesaplar results-overview.ts'deki
+// puan ortalaması, önceki döneme göre fark; sağda katılım ve ilerleme çubuğu), büyük kart (veriden üretilen başlık,
+// alt yazı, ince dikey çizgilerle ayrılmış sprint sütunları) ve altında sprint puan kartları. Server Component; hesaplar results-overview.ts'deki
 // buildResultsSummaryModel'de, burada yalnız gösterim.
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { cn } from "@/lib/utils";
 
 import { formatScore, formatSignedDelta, type ResultsSummaryModel } from "./results-overview";
+import { SprintScoreCard } from "./sprint-score-card";
 import { SprintSparkColumn } from "./sprint-spark-column";
 
 /** Başlığın altındaki gri satır: "360° Değerlendirme · 4 sprint, 23 kişi". */
@@ -96,11 +97,24 @@ export function SprintSummaryCard({ model }: { model: ResultsSummaryModel }) {
   );
 }
 
+/** Büyük kartın altındaki sprint puan kartları (4, orta ekranda 2, dar ekranda 1 sütun), sprintlerin doğal sırasında. */
+export function SprintScoreCards({ model }: { model: Pick<ResultsSummaryModel, "cards"> }) {
+  if (model.cards.length === 0) return null;
+  return (
+    <section aria-label="Sprint puanları" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {model.cards.map((card) => (
+        <SprintScoreCard key={card.sprintId} card={card} />
+      ))}
+    </section>
+  );
+}
+
 export function ResultsSummarySection({ model }: { model: ResultsSummaryModel }) {
   return (
     <div className="flex flex-col gap-6">
       <ResultsSummaryRow model={model} />
       <SprintSummaryCard model={model} />
+      <SprintScoreCards model={model} />
     </div>
   );
 }

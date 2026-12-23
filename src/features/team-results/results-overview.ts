@@ -28,6 +28,12 @@ export type SprintColumn = {
   href: string | null;
 };
 
+/**
+ * Büyük kartın altındaki sprint puan kartı: sütunla aynı değerler, ayrıca sprintin gösterilen dönemdeki katılımı
+ * ("Katılım %92 · 24 / 26 form").
+ */
+export type SprintCard = SprintColumn & { participation: Participation };
+
 export type ResultsSummaryModel = {
   average: number | null;
   averageDelta: number | null;
@@ -42,6 +48,8 @@ export type ResultsSummaryModel = {
   sprintCount: number;
   peopleCount: number | null;
   columns: SprintColumn[];
+  /** Sprint puan kartları, doğal sırada (sprint başlangıcı; overview-rows.ts'deki çizgi sırası), değişime göre değil. */
+  cards: SprintCard[];
   /** Dönem seçicisi: sonucu yayımlanmış dönemler, yeniden eskiye ("Aralık 2026"). */
   periods: { iterationId: number; name: string }[];
   iterationId: number;
@@ -250,28 +258,29 @@ export function buildResultsSummaryModel(data: ResultsOverviewData, options: Sum
   const kept = periods.slice(Math.max(0, currentIndex + 1 - MAX_SPARK_PERIODS), currentIndex + 1);
   const previousPointIndex = previous ? kept.length - 2 : null;
 
-  const columns = currentRows
-    .map((row): SprintColumn => {
-      const points = kept.map((period) => ({
-        label: period.shortLabel,
-        value: round2(data.rows.find((item) => item.iterationId === period.iterationId && item.sprintId === row.sprintId)?.average),
-      }));
-      const score = round2(row.average);
-      const previousValue = previousPointIndex === null ? null : (points[previousPointIndex]?.value ?? null);
-      const delta = scoreDelta(score, previousValue);
-      return {
-        sprintId: row.sprintId,
-        name: row.sprintName,
-        people: row.distinctPeople,
-        score,
-        delta,
-        trend: TREND_OF(delta),
-        points,
-        previousIndex: previousValue === null ? null : previousPointIndex,
-        href: sprintDetailHref(row.sprintId, data.iterationId, options.canOpenSprintPage ?? false),
-      };
-    })
-    .toSorted(compareColumns);
+  // Satırlar sprint başlangıcı sırasındadır (overview-rows.ts): kartlar bu sırayı korur, sütunlar değişime göre dizilir.
+  const unsorted = currentRows.map((row): SprintColumn => {
+    const points = kept.map((period) => ({
+      label: period.shortLabel,
+      value: round2(data.rows.find((item) => item.iterationId === period.iterationId && item.sprintId === row.sprintId)?.average),
+    }));
+    const score = round2(row.average);
+    const previousValue = previousPointIndex === null ? null : (points[previousPointIndex]?.value ?? null);
+    const delta = scoreDelta(score, previousValue);
+    return {
+      sprintId: row.sprintId,
+      name: row.sprintName,
+      people: row.distinctPeople,
+      score,
+      delta,
+      trend: TREND_OF(delta),
+      points,
+      previousIndex: previousValue === null ? null : previousPointIndex,
+      href: sprintDetailHref(row.sprintId, data.iterationId, options.canOpenSprintPage ?? false),
+    };
+  });
+  const columns = unsorted.toSorted(compareColumns);
+  const cards = unsorted.map((column, index): SprintCard => ({ ...column, participation: participation([currentRows[index]]) }));
 
   return {
     average,
@@ -285,6 +294,7 @@ export function buildResultsSummaryModel(data: ResultsOverviewData, options: Sum
     sprintCount: columns.length,
     peopleCount: data.peopleCount,
     columns,
+    cards,
     periods: data.iterations,
     iterationId: data.iterationId,
   };

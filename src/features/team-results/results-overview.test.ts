@@ -290,9 +290,23 @@ describe("buildResultsSummaryModel", () => {
     expect(model.columns[1].points.map((p) => p.value)).toEqual([null, null, 4, 4.1]);
   });
 
+  it("kartlar satır (sprint başlangıcı) sırasında, sütunla aynı değerler ve sprintin katılımı", () => {
+    const model = buildResultsSummaryModel(data);
+    expect(model.cards.map((c) => [c.name, c.score, c.delta, c.participation])).toEqual([
+      ["Günlük", 4.31, -0.1, { percent: 86, submitted: 24, expected: 28 }],
+      ["Kod", 4.19, 0.14, { percent: 89, submitted: 25, expected: 28 }],
+      ["Tasarım", 4.1, 0.1, { percent: 89, submitted: 25, expected: 28 }],
+      ["Ürün", 3.92, 0.02, { percent: 86, submitted: 24, expected: 28 }],
+    ]);
+    for (const card of model.cards) {
+      expect(card).toMatchObject(model.columns.find((c) => c.sprintId === card.sprintId) ?? {});
+    }
+  });
+
   it("href role göre: varsayılan Sonuçlar'da sprint, program ekibine sprint sayfası", () => {
     expect(buildResultsSummaryModel(data).columns[0].href).toBe("/sonuclar/ekipler?iterasyon=12&sprint=41");
     expect(buildResultsSummaryModel(data, { canOpenSprintPage: true }).columns[0].href).toBe("/donemler/sprint/41?donem=12");
+    expect(buildResultsSummaryModel(data, { canOpenSprintPage: true }).cards[1].href).toBe("/donemler/sprint/41?donem=12");
   });
 
   it("önceki dönemde olmayan sprint: fark yok, sona dizilir; eşit farkta puan büyük önce", () => {
