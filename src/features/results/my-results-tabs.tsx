@@ -25,6 +25,15 @@ import {
 const SELECT_CLASS =
   "w-full min-w-0 sm:w-auto [&_button]:min-w-0 [&_button]:flex-1 sm:[&_button]:min-w-48 sm:[&_button]:max-w-96 sm:[&_button]:flex-none";
 
+/**
+ * The sprint's name without the program's ("360° Değerlendirme · "), which cut the rest off in the select
+ * (UI/UX review, 23 Ara). Nothing else is dropped, so the full meaning stays.
+ */
+export function sprintChoiceLabel(title: string): string {
+  const parts = title.split(/\s+·\s+/).filter((part) => !/^360\s*°?\s*değerlendirme$/i.test(part.trim()));
+  return parts.join(" · ").trim() || title;
+}
+
 export function MyResultsHeader({
   periods,
   selectedId,
@@ -67,7 +76,7 @@ export function MyResultsHeader({
                     className={SELECT_CLASS}
                     options={periods.map((period) => ({
                       id: period.id,
-                      label: period.title,
+                      label: sprintChoiceLabel(period.title),
                       href: myResultsHref({ view, periodId: period.id }),
                     }))}
                   />

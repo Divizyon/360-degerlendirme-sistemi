@@ -8,7 +8,7 @@ import { MyCommentsView } from "./my-comments-view";
 import { MyGrowthView } from "./my-growth-view";
 import { buildJourneyPeriod, type PeriodScoreSummary } from "./my-journey";
 import { MyReportCard } from "./my-report-card";
-import { MyResultsHeader } from "./my-results-tabs";
+import { MyResultsHeader, sprintChoiceLabel } from "./my-results-tabs";
 import { MySummaryView, typeColor } from "./my-summary-view";
 
 const cell = (relation: MyRelationCell["relation"], score: number | null, names: string[] = []): MyRelationCell => ({
@@ -168,6 +168,13 @@ describe("MyResultsHeader", () => {
   it("keeps the chosen sprint in the tabs and the PDF link", () => {
     expect(html("ozet")).toContain('href="/sonuclarim?donem=p1&gorunum=yorumlar"');
     expect(html("ozet")).toContain('href="/sonuclarim?donem=p1&gorunum=karne"');
+  });
+
+  it("drops the program name from the sprint choice, keeps the rest (UI/UX, 23 Ara)", () => {
+    expect(sprintChoiceLabel("360° Değerlendirme · Sprint 3 ara değerlendirme")).toBe("Sprint 3 ara değerlendirme");
+    expect(sprintChoiceLabel("Sprint 3 · 360° Değerlendirme")).toBe("Sprint 3");
+    expect(sprintChoiceLabel("360° Değerlendirme")).toBe("360° Değerlendirme");
+    expect(sprintChoiceLabel("Sprint 2")).toBe("Sprint 2");
   });
 
   it("has no sprint choice or PDF on Gelişimim", () => {
