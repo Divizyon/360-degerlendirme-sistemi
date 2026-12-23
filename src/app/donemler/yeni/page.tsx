@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { redirectDirector } from "@/features/period/director-gate";
 import {
   createChoiceFromSearchParams,
   initialSourceForChoice,
@@ -55,6 +56,7 @@ async function NewPeriodContent({
 }: {
   searchParams: PageProps<"/donemler/yeni">["searchParams"];
 }) {
+  await redirectDirector();
   const params = await searchParams;
   // 042: without `?tur=` (or the older `?kaynak=bagimsiz`) the page first asks
   // which kind of evaluation to create.

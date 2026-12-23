@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { redirectDirector } from "@/features/period/director-gate";
 import { saveScoringAction } from "@/features/question-scores/actions";
 import { getScoringPageData } from "@/features/question-scores/data";
 import { QuestionScoringForm } from "@/features/question-scores/question-scoring-form";
@@ -32,6 +33,7 @@ export default function PeriodScoringPage({ params }: { params: Promise<{ period
 }
 
 async function PeriodScoringContent({ params }: { params: Promise<{ periodId: string }> }) {
+  await redirectDirector();
   const { periodId } = await params;
   const result = await getScoringPageData(periodId);
 

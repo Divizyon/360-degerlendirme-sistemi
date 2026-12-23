@@ -3,8 +3,8 @@ import { Suspense } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { redirectDirector } from "@/features/period/director-gate";
 import { getResultsPageData } from "@/features/results/data";
-import { requireNonDirector } from "@/features/period/director-gate";
 import type { SearchParams } from "@/features/period/period-list-filters";
 import { getInventoryResultsPageData } from "@/features/results/inventory-results-data";
 import { InventoryResultsView } from "@/features/results/inventory-results-view";
@@ -38,14 +38,13 @@ export default function PeriodResultsPage({ params, searchParams }: PeriodResult
 }
 
 async function PeriodResultsContent({ params, searchParams }: PeriodResultsPageProps) {
+  await redirectDirector();
   const [{ periodId }, query] = await Promise.all([params, searchParams]);
   // `?kisi=<katılımcı id>`: yalnız o kişinin sonucu gösterilir.
   const focusParticipantId = readFocusParticipantId(query);
   const returnPath = readReturnPath(query);
   // Soruları setten gelen envanter dönemi ayrı gösterilir (CU-z8r3fecdtp); diğer dönemlerde data null döner.
-  // Gizlilik (ADR-0005): bu ekran kişi adı ve puanı gösterir; direktöre veri okunmadan kapanır.
-  const access = await requireNonDirector("period_results_page", periodId);
-  const inventory = access.ok ? await getInventoryResultsPageData(periodId) : access;
+  const inventory = await getInventoryResultsPageData(periodId);
   if (inventory.ok && inventory.data) {
     return <InventoryResultsView data={inventory.data} focusParticipantId={focusParticipantId} returnPath={returnPath} />;
   }

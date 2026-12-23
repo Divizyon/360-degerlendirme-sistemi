@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { BackLink } from "@/components/ui-kit/back-link";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { redirectDirector } from "@/features/period/director-gate";
 import { parsePeriodListFilters, PERIOD_LIST_PATH } from "@/features/period/period-list-filters";
 import { parseSprintId } from "@/features/period/sprint-page";
 import { getSprintPageData } from "@/features/period/sprint-page-data";
@@ -39,6 +40,7 @@ export default function SprintPage({ params, searchParams }: PageProps) {
 }
 
 async function SprintContent({ params, searchParams }: PageProps) {
+  await redirectDirector();
   const [{ sprintId: rawSprintId }, resolvedSearchParams] = await Promise.all([params, searchParams]);
   const sprintId = parseSprintId(rawSprintId);
   if (sprintId === null) notFound();
@@ -52,9 +54,7 @@ async function SprintContent({ params, searchParams }: PageProps) {
       <Card>
         <CardContent className="flex flex-col gap-3">
           <StatusMessage variant="error">{result.message}</StatusMessage>
-          <Link href={PERIOD_LIST_PATH} className="w-fit text-sm font-medium underline">
-            Dönemlere dön
-          </Link>
+          <BackLink href={PERIOD_LIST_PATH}>Dönemlere dön</BackLink>
         </CardContent>
       </Card>
     );

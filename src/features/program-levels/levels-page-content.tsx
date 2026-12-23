@@ -50,20 +50,23 @@ export async function LevelsPageContent({
     );
   }
 
-  const { iteration } = result.data;
+  // Direktör yalnız okur: "belirleme" başlığı ve diğer listeye geçiş düğmesi düzenleme çağrıştırmasın (Efe, 23 Ara).
+  const { iteration, canEdit } = result.data;
   return (
     <>
       <BackToResults ret={resultsReturn} />
       <PageHeader
-        title={title}
+        title={canEdit ? title : LEVEL_PAGES[scope].readOnlyTitle}
         description={iteration ? iteration.name : undefined}
         actions={
-          <Link
-            href={levelPageHref(other, iteration?.id ?? null, resultsReturn)}
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            {LEVEL_PAGES[other].title}
-          </Link>
+          canEdit ? (
+            <Link
+              href={levelPageHref(other, iteration?.id ?? null, resultsReturn)}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              {LEVEL_PAGES[other].title}
+            </Link>
+          ) : undefined
         }
       />
       {iteration === null ? (
@@ -72,7 +75,7 @@ export async function LevelsPageContent({
             <StatusMessage variant="info">Henüz tanımlı bir program dönemi (iterasyon) yok.</StatusMessage>
           </CardContent>
         </Card>
-      ) : !result.data.canEdit ? (
+      ) : !canEdit ? (
         <IterationLevelsTable levels={result.data.levels} />
       ) : (
         <IterationLevelsEditor

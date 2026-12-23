@@ -1,16 +1,26 @@
+import { readdirSync, readFileSync } from "node:fs";
+
 import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AUTH_MESSAGES, type Role } from "@/lib/auth/roles";
+import type { Role } from "@/lib/auth/roles";
 
-// Direktör dönem sayfalarını açamaz (gizlilik, ADR-0005): ret veri okunmadan gelir. Gerçek requireRole çalışır.
+// Direktör dönem sayfalarını açamaz (gizlilik, ADR-0005): veri okunmadan Sonuçlar'a yönlendirilir. Gerçek rol
+// kontrolü (lib/auth/guard) çalışır.
 const state = vi.hoisted(() => ({ role: "direktor", logged: [] as unknown[] }));
 const getPeriodList = vi.hoisted(() => vi.fn());
 const getResultsPageData = vi.hoisted(() => vi.fn());
 const getInventoryResultsPageData = vi.hoisted(() => vi.fn());
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/server", () => ({ connection: async () => undefined }));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  redirect: (url: string) => {
+    throw new Error(`redirect:${url}`);
+  },
+}));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getClaims: async () => ({ data: { claims: { sub: "11111111-1111-1111-1111-111111111111" } }, error: null }) },
@@ -31,6 +41,7 @@ vi.mock("@/features/period/period-list-data", () => ({ getPeriodList }));
 vi.mock("@/features/results/data", () => ({ getResultsPageData }));
 vi.mock("@/features/results/inventory-results-data", () => ({ getInventoryResultsPageData }));
 
+import { DIRECTOR_HOME } from "./director-gate";
 import PeriodsPage from "@/app/donemler/page";
 import PeriodResultsPage from "@/app/donemler/[periodId]/sonuclar/page";
 
@@ -48,7 +59,23 @@ const openList = () => renderContent(PeriodsPage({ params: Promise.resolve({}), 
 const openResults = () =>
   renderContent(PeriodResultsPage({ params: Promise.resolve({ periodId: PERIOD_ID }), searchParams: Promise.resolve({}) }));
 
+/** /donemler altındaki bütün sayfa dosyaları. */
+function pageFiles(dir = "src/app/donemler"): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) return pageFiles(path);
+    return entry.name === "page.tsx" ? [path] : [];
+  });
+}
+
 describe("dönem sayfaları ve direktör", () => {
+  it.each(pageFiles())("%s: ilk async içerik yönlendirmeyle başlar", (path) => {
+    const source = readFileSync(path, "utf8").replaceAll("\r\n", "\n");
+    const content = source.slice(source.indexOf("\nasync function "));
+    // İlk await, başka hiçbir okumadan önce.
+    expect(content.slice(content.indexOf("await "))).toMatch(/^await redirectDirector\(\);/);
+  });
+
   beforeEach(() => {
     state.logged = [];
     getPeriodList.mockReset().mockResolvedValue(STOP);
@@ -56,18 +83,16 @@ describe("dönem sayfaları ve direktör", () => {
     getResultsPageData.mockReset().mockResolvedValue(STOP);
   });
 
-  it("direktöre dönem listesini göstermez, veri okumaz ve reddi kaydeder", async () => {
+  it("dönem listesinde direktörü Sonuçlar'a yönlendirir, veri okumaz ve reddi kaydeder", async () => {
     state.role = "direktor";
-    const html = await openList();
-    expect(html).toContain(AUTH_MESSAGES.forbidden);
-    expect(html).not.toContain("Değerlendirme oluştur");
+    await expect(openList()).rejects.toThrow(`redirect:${DIRECTOR_HOME}`);
     expect(getPeriodList).not.toHaveBeenCalled();
     expect(state.logged).toHaveLength(1);
   });
 
-  it("direktöre kişi sonuçlarını göstermez ve hiçbir sonuç verisini okumaz", async () => {
+  it("kişi sonuçlarında direktörü yönlendirir ve hiçbir sonuç verisini okumaz", async () => {
     state.role = "direktor";
-    expect(await openResults()).toContain(AUTH_MESSAGES.forbidden);
+    await expect(openResults()).rejects.toThrow(`redirect:${DIRECTOR_HOME}`);
     expect(getInventoryResultsPageData).not.toHaveBeenCalled();
     expect(getResultsPageData).not.toHaveBeenCalled();
     expect(state.logged).toHaveLength(1);

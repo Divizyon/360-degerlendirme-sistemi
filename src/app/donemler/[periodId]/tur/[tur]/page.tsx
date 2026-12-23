@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { BackLink } from "@/components/ui-kit/back-link";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { redirectDirector } from "@/features/period/director-gate";
 import { parseTypeDirection, TYPE_DIRECTION_PARAM } from "@/features/period/evaluation-type-page";
 import { getEvaluationTypePageData } from "@/features/period/evaluation-type-page-data";
 import { EvaluationTypePageView } from "@/features/period/evaluation-type-page-view";
@@ -39,6 +40,7 @@ export default function EvaluationTypePage({ params, searchParams }: PageProps) 
 }
 
 async function EvaluationTypeContent({ params, searchParams }: PageProps) {
+  await redirectDirector();
   const [{ periodId, tur }, resolvedSearchParams] = await Promise.all([params, searchParams]);
   const typeKey = parseEvaluationTypeKey(tur);
   if (typeKey === null) notFound();
@@ -49,9 +51,7 @@ async function EvaluationTypeContent({ params, searchParams }: PageProps) {
       <Card>
         <CardContent className="flex flex-col gap-3">
           <StatusMessage variant="error">{result.message}</StatusMessage>
-          <Link href={PERIOD_LIST_PATH} className="w-fit text-sm font-medium underline">
-            Dönemlere dön
-          </Link>
+          <BackLink href={PERIOD_LIST_PATH}>Dönemlere dön</BackLink>
         </CardContent>
       </Card>
     );

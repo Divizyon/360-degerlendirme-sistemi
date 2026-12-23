@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
+import { BackLink } from "@/components/ui-kit/back-link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { redirectDirector } from "@/features/period/director-gate";
 import { PeriodForm } from "@/features/period/period-form";
 import { getPeriodForEdit } from "@/features/period/period-edit-data";
 import { PERIOD_LIST_PATH } from "@/features/period/period-list-filters";
@@ -33,6 +34,7 @@ export default function EditPeriodPage({ params }: PageProps<"/donemler/[periodI
 }
 
 async function EditPeriodContent({ params }: { params: Promise<{ periodId: string }> }) {
+  await redirectDirector();
   const { periodId } = await params;
   const result = await getPeriodForEdit(periodId);
 
@@ -64,9 +66,7 @@ async function EditPeriodContent({ params }: { params: Promise<{ periodId: strin
 
 function BackToListLink() {
   return (
-    <Link href={PERIOD_LIST_PATH} className="mt-3 inline-block text-sm font-medium underline">
-      Dönemlere dön
-    </Link>
+    <BackLink href={PERIOD_LIST_PATH}>Dönemlere dön</BackLink>
   );
 }
 

@@ -5,6 +5,7 @@ import { BackLink } from "@/components/ui-kit/back-link";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusMessage } from "@/components/ui/status-message";
+import { redirectDirector } from "@/features/period/director-gate";
 import { getFrameworkPicker } from "@/features/competency-framework/data";
 import { FrameworkPicker } from "@/features/competency-framework/framework-picker";
 import { QUESTION_SET_PATH, questionSetHref } from "@/features/inventory-questions/question-set";
@@ -51,6 +52,7 @@ export default function PeriodQuestionsPage({
 }
 
 async function PeriodQuestionsContent({ params }: { params: Promise<{ periodId: string }> }) {
+  await redirectDirector();
   const { periodId } = await params;
   const result = await getQuestionPageData(periodId);
   const backLink = (
