@@ -67,7 +67,8 @@ describe("PeriodDetailView", () => {
     expect(html).toMatch(/<dt[^>]*>Süre<\/dt><dd[^>]*>1–5 Ara · 4 iş günü<\/dd>/);
     expect(html).toMatch(/<dt[^>]*>Katılımcı<\/dt><dd[^>]*>1<\/dd>/);
     expect(html).toMatch(/<dt[^>]*>Toplam değerlendirme<\/dt><dd[^>]*>2<\/dd>/);
-    expect(html).toContain("lg:grid-cols-[3fr_2fr]");
+    // 3:2 on wide screens; minmax(0, …) so a phone never overflows (Efe, 23 Ara).
+    expect(html).toContain("grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]");
     expect(html).not.toContain("Lead");
   });
 

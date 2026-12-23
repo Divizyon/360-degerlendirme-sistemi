@@ -317,7 +317,8 @@ function OverviewSummaryCard({ text }: { text: string }) {
       aria-live="polite"
       aria-label={text}
       data-slot="overview-summary-card"
-      className="ml-auto flex shrink-0 items-center gap-4 rounded-[var(--radius-card)] border border-l-[3px] border-[var(--border-card)] border-l-[var(--accent-default)] bg-[var(--bg-muted)] px-5 py-3 text-sm text-[var(--text-secondary)] shadow-[var(--shadow-card)]"
+      // Efe (23 Ara): wraps on a phone instead of running past the screen (392px at 390).
+      className="ml-auto flex max-w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--radius-card)] border border-l-[3px] border-[var(--border-card)] border-l-[var(--accent-default)] bg-[var(--bg-muted)] px-4 py-3 sm:px-5 text-sm text-[var(--text-secondary)] shadow-[var(--shadow-card)]"
     >
       {parts.map((part, index) => {
         const match = /^(\d+)\s+(.*)$/.exec(part);

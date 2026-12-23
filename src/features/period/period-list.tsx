@@ -856,14 +856,15 @@ function StandaloneEvaluations({ rows }: { rows: readonly StandalonePeriodRow[] 
                   >
                     <ClipboardList />
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold text-[var(--text-primary)]">{row.title}</div>
+                  {/* Efe (23 Ara): on a phone the title takes the row beside the icon (no "TE…"); progress and status go below. */}
+                  <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] sm:basis-0">
+                    <div className="text-sm font-semibold text-[var(--text-primary)] sm:truncate">{row.title}</div>
                     <div className="text-xs text-[var(--text-secondary)] tabular-nums">
                       Kaynak: {PERIOD_SOURCE_LABELS[row.source]}
                       {row.dateRange ? ` · ${row.dateRange}` : ""}
                     </div>
                   </div>
-                  <div className="flex w-28 shrink-0 flex-col items-end gap-1">
+                  <div className="ml-12 flex w-28 shrink-0 flex-col items-start gap-1 sm:ml-0 sm:items-end">
                     {row.progress ? (
                       <>
                         <MeterBar
