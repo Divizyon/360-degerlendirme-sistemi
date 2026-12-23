@@ -45,6 +45,33 @@ describe("Wordmark360", () => {
     expect(html).not.toContain("text-[21px]");
   });
 
+  it("sidebar variant: small, one line, both words always shown, light fill for the dark menu (Efe, 23 Ara)", () => {
+    const html = renderToStaticMarkup(<Wordmark360 variant="sidebar" />);
+
+    expect(html).toContain('data-wordmark-variant="sidebar"');
+    expect(html).toContain("text-[15px]");
+    expect(html).toContain("whitespace-nowrap");
+    expect(html).not.toContain("text-[28px]");
+    expect(html).not.toContain("lg:text-[32px]");
+    expect(html).toMatch(/data-wordmark-subtitle="" class="ml-\[0\.34em\] inline-flex items-baseline"/);
+    expect(html).toContain("[--wordmark-fill:var(--sidebar-foreground)]");
+    expect(html).toContain('aria-label="360° Değerlendirme"');
+  });
+
+  it("compact variant shows only 360° for the narrow top bars", () => {
+    const html = renderToStaticMarkup(<Wordmark360 variant="compact" className="text-[17px]" />);
+
+    expect(html).toContain('data-wordmark-variant="compact"');
+    expect(html).toContain("text-[17px]");
+    expect(html).not.toContain("text-[20px]");
+    expect(html).not.toContain("data-wordmark-subtitle");
+  });
+
+  it("lets the base letter fill be overridden with --wordmark-fill (default --text-primary)", () => {
+    const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf8");
+    expect(css).toMatch(/\.wordmark-lava\s*\{[^}]*background-color:\s*var\(--wordmark-fill,\s*var\(--text-primary\)\)/);
+  });
+
   it("fills the letters like a lava lamp: drifting amber blobs that never pause (REV15)", () => {
     const html = renderToStaticMarkup(<Wordmark360 />);
     const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf8");

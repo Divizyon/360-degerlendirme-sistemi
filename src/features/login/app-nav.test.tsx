@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { prerender } from "react-dom/static";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -134,11 +136,16 @@ describe("AppNav mobile bottom bar", () => {
     expect(mobileHeader).toContain("size-10");
     expect(mobileHeader).toContain("min-h-11");
     expect(mobileHeader).toContain("truncate");
+    // Efe (23 Ara): no menu on phones, so a compact "360°" sits in the home link beside the mark.
+    const homeLink = mobileHeader.slice(0, mobileHeader.indexOf("</a>"));
+    expect(homeLink).toContain('aria-label="360° Değerlendirme"');
+    expect(homeLink).toContain('data-wordmark-variant="compact"');
+    expect(homeLink).toContain("text-[17px]");
   });
 });
 
 describe("AppNav desktop shell", () => {
-  it("shows the menu group and page as a breadcrumb and the 360° wordmark in the top bar", () => {
+  it("keeps the breadcrumb in the top bar and only a compact 360° wordmark for the tablet rail (Efe, 23 Ara)", () => {
     const html = renderToStaticMarkup(
       <AppNav role="katilimci" pendingEvaluationCountPromise={null} />,
     );
@@ -149,8 +156,24 @@ describe("AppNav desktop shell", () => {
     expect(topBar).toContain(">Benim</li>");
     expect(topBar).toContain('aria-current="page"');
     expect(topBar).toContain(">Değerlendirmelerim</li>");
-    expect(topBar).toContain('data-wordmark="360"');
-    expect(topBar).toContain('aria-label="360° Değerlendirme"');
+    // The big wordmark moved into the desktop menu; the top bar keeps only "360°" below lg.
+    expect(topBar).not.toContain('data-wordmark-variant="topbar"');
+    expect(topBar).not.toContain("data-wordmark-subtitle");
+    const linkStart = topBar.indexOf("data-topbar-wordmark");
+    const link = topBar.slice(topBar.lastIndexOf("<a", linkStart), topBar.indexOf("</a>", linkStart));
+    expect(link).toContain("lg:hidden");
+    expect(link).toContain('data-wordmark-variant="compact"');
+    expect(link).toContain('aria-label="360° Değerlendirme"');
+    // Tighter row: no empty band above the page content.
+    const rowStart = topBar.indexOf("data-app-topbar-row");
+    const row = topBar.slice(rowStart, topBar.indexOf(">", rowStart));
+    expect(row).toContain("pt-3");
+    expect(row).not.toContain("pt-[18px]");
+  });
+
+  it("starts the page content higher under the top bar (Efe, 23 Ara)", () => {
+    const layout = readFileSync(resolve(process.cwd(), "src/app/layout.tsx"), "utf8");
+    expect(layout).toContain("group-has-[[data-app-topbar]]/shell:sm:pt-6");
   });
 
   it("shows the user button with name, initials and role in the top bar", () => {
@@ -204,14 +227,18 @@ describe("AppNav desktop shell", () => {
     expect(html).toContain("pointer-events-none opacity-0");
   });
 
-  it("shows only the Divizyon logo in the menu head, named for screen readers (Efe rev50)", () => {
+  it("shows the Divizyon logo with the 360° wordmark under it in the menu head, one name for screen readers (Efe, 23 Ara)", () => {
     const html = renderToStaticMarkup(<AppNav role="program_ekibi" pendingEvaluationCountPromise={null} />);
     const asideStart = html.indexOf(`<aside id="${DESKTOP_SIDEBAR_ID}"`);
     const head = html.slice(asideStart, html.indexOf("</a>", asideStart));
     expect(head).toContain('aria-label="Divizyon 360° Değerlendirme"');
-    // Visible text = the text between tags (collected, not stripped: no sanitizer-like replace).
-    const visibleText = Array.from(head.matchAll(/>([^<]*)</g), (match) => match[1]).join("");
-    expect(visibleText).not.toContain("360° Değerlendirme");
+    expect(head).toContain("h-[84px]");
+    // The wordmark sits after the logo, both words on one line, light fill for the dark menu.
+    const logoIndex = head.indexOf("data-sidebar-logo");
+    const wordmarkIndex = head.indexOf('data-wordmark-variant="sidebar"');
+    expect(wordmarkIndex).toBeGreaterThan(logoIndex);
+    expect(head).toContain("whitespace-nowrap");
+    expect(head).toContain("[--wordmark-fill:var(--sidebar-foreground)]");
     // Efe (21 Ara): the larger logo with the lava layer (SidebarLogo).
     expect(head).toContain("data-sidebar-logo");
     expect(head).toContain("sidebar-logo-lava");

@@ -289,18 +289,19 @@ export function AppNav({
           SIDEBAR_MOTION,
         )}
       >
-        <div className="relative flex h-[76px] shrink-0 items-center border-b border-[var(--sidebar-hover)]">
+        {/* Efe (23 Ara): a bit taller (was 76px) so the "360° Değerlendirme" wordmark fits under the logo. */}
+        <div className="relative flex h-[84px] shrink-0 items-center border-b border-[var(--sidebar-hover)]">
           <Link
             href={homePath}
             onClick={collapseSidebar}
-            // rev50: the "360° Değerlendirme" line under the logo is gone; the name stays for screen readers.
+            // The link name covers the logo and the wordmark below it (one name for screen readers).
             aria-label="Divizyon 360° Değerlendirme"
             className="relative flex h-full w-full items-center rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-default)]"
           >
             <span
               aria-hidden="true"
               className={cn(
-                "pointer-events-none absolute top-[15px] left-[21px] inline-flex transition-[opacity,transform] group-data-[expanded=true]/side:scale-90 group-data-[expanded=true]/side:opacity-0",
+                "pointer-events-none absolute top-[19px] left-[21px] inline-flex transition-[opacity,transform] group-data-[expanded=true]/side:scale-90 group-data-[expanded=true]/side:opacity-0",
                 SIDEBAR_MOTION,
               )}
             >
@@ -316,12 +317,14 @@ export function AppNav({
             </span>
             <span
               className={cn(
-                "flex w-[272px] shrink-0 -translate-x-1.5 flex-col gap-1.5 pl-[26px] whitespace-nowrap opacity-0 transition-[opacity,transform] group-data-[expanded=true]/side:translate-x-0 group-data-[expanded=true]/side:opacity-100",
+                "flex w-[272px] shrink-0 -translate-x-1.5 flex-col items-start gap-1 pl-[26px] whitespace-nowrap opacity-0 transition-[opacity,transform] group-data-[expanded=true]/side:translate-x-0 group-data-[expanded=true]/side:opacity-100",
                 SIDEBAR_MOTION,
               )}
             >
               {/* Efe (21 Ara): a bit larger, with the 360° wordmark's lava inside the letters. */}
               <SidebarLogo />
+              {/* Efe (23 Ara): the product wordmark moved here from the top bar, as the logo's subtitle. */}
+              <Wordmark360 variant="sidebar" />
             </span>
           </Link>
         </div>
@@ -547,9 +550,11 @@ export function AppNav({
           <Link
             href={homePath}
             aria-label="360° Değerlendirme"
-            className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-default)]"
           >
             <AppLogo variant="light" compact compactSize="md" />
+            {/* Efe (23 Ara): no menu on phones, so the compact "360°" sits beside the mark. */}
+            <Wordmark360 variant="compact" className="text-[17px]" />
           </Link>
           <span className="truncate font-heading text-sm font-semibold text-[var(--text-primary)]">
             {mobileTitle}
@@ -605,7 +610,8 @@ export function AppNav({
         </div>
       </header>
 
-      {/* Top bar with brand wordmark and breadcrumb (>=640px) */}
+      {/* Top bar (>=640px): theme, notifications and user menu on the right. Efe (23 Ara): the big
+          wordmark moved into the desktop menu; only the tablet rail (640-1023px) keeps a compact "360°" here. */}
       <header
         data-app-topbar
         className={cn(
@@ -616,7 +622,7 @@ export function AppNav({
         {/* Same box as <main> (layout.tsx): centred 1440px column right of the 72px rail (Efe rev19). */}
         <div
           data-app-topbar-row=""
-          className="mx-auto flex w-full max-w-[1440px] items-center gap-4 px-6 pt-[18px] lg:px-10"
+          className="mx-auto flex w-full max-w-[1440px] items-center gap-4 px-6 pt-3 lg:px-10"
       >
         {/* Prototype has no visible breadcrumb; kept for screen readers. */}
         <nav aria-label="Konum" className="sr-only">
@@ -636,9 +642,10 @@ export function AppNav({
         </nav>
         <Link
           href={homePath}
-          className="inline-flex shrink-0 items-center rounded-[var(--radius-button)] py-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent-default)]"
+          data-topbar-wordmark=""
+          className="inline-flex shrink-0 items-center rounded-[var(--radius-button)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent-default)] lg:hidden"
         >
-          <Wordmark360 />
+          <Wordmark360 variant="compact" />
         </Link>
         {/* The bell comes from the layout; without it the disabled prototype bell shows.
             Efe (21 Ara): the top-bar search box was removed. */}

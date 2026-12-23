@@ -628,8 +628,9 @@ a.border-transparent.bg-\[var\(--accent-default\)\] {
     wordmark-lava-4 17s ease-in-out infinite alternate;
 }
 
+/* --wordmark-fill: base letter colour; the sidebar wordmark sets it for the dark menu (Efe, 23 Ara). */
 .wordmark-lava {
-  background-color: var(--text-primary);
+  background-color: var(--wordmark-fill, var(--text-primary));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
