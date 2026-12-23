@@ -51,7 +51,7 @@ export function ChangeBars({ items, full = 1 }: { items: readonly ChangeBarItem[
               className="absolute top-[3px] bottom-[3px] left-0 rounded-md"
               style={{
                 width: `${clampPercent((Math.abs(item.difference) / full) * 100)}%`,
-                background: `color-mix(in srgb, ${item.difference < 0 ? DELTA_COLORS.down : DELTA_COLORS.up} 55%, transparent)`,
+                background: item.difference < 0 ? DELTA_COLORS.down : DELTA_COLORS.up,
               }}
             />
           </div>
