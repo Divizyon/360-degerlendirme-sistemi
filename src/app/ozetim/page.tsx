@@ -15,7 +15,7 @@ import { getMyScoreTrendData } from "@/features/results/my-score-trend-data";
 import { requireRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
-  title: "Genel bakış",
+  title: "Genel Bakış",
 };
 
 const NEWS_LIMIT = 2;

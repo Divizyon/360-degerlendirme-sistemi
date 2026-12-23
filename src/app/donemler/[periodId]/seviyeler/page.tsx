@@ -11,7 +11,7 @@ import { LevelSettingsForm } from "@/features/score-levels/level-settings-form";
 import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
-  title: "Puan seviyeleri",
+  title: "Puan Seviyeleri",
 };
 
 export default function PeriodScoreLevelsPage({ params }: { params: Promise<{ periodId: string }> }) {
@@ -53,7 +53,7 @@ async function PeriodScoreLevelsContent({ params }: { params: Promise<{ periodId
   return (
     <>
       <PageHeader
-        title={`${period.title ?? "Değerlendirme dönemi"} · Seviyeler`}
+        title={`${period.title ?? "Değerlendirme Dönemi"} · Seviyeler`}
         actions={
           <Suspense fallback={null}>
             <ProgramLevelNavLink />

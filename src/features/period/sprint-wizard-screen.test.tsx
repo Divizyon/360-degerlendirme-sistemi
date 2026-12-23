@@ -57,8 +57,8 @@ describe("SprintWizardScreen", () => {
 
   it("shows the back link, heading, iteration and the seven-part step bar", () => {
     const html = render();
-    expect(html).toMatch(/<a [^>]*href="\/donemler\/yeni"[^>]*>.*Değerlendirme oluştur<\/a>/);
-    expect(html).toMatch(/<h1[^>]*>Sprint değerlendirmesi oluştur<\/h1>/);
+    expect(html).toMatch(/<a [^>]*href="\/donemler\/yeni"[^>]*>.*Değerlendirme Oluştur<\/a>/);
+    expect(html).toMatch(/<h1[^>]*>Sprint Değerlendirmesi Oluştur<\/h1>/);
     expect(html).toContain("Güz 2026 Dönemi");
     const steps = html.match(/<ol aria-label="Adımlar".*?<\/ol>/)?.[0] ?? "";
     expect(steps.match(/<li /g)).toHaveLength(7);

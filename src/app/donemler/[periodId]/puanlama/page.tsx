@@ -11,7 +11,7 @@ import { LinkButton } from "@/components/ui-kit/link-button";
 import { PageHeader } from "@/components/ui-kit/page-header";
 
 export const metadata: Metadata = {
-  title: "Soru puanlaması",
+  title: "Soru Puanlaması",
 };
 
 export default function PeriodScoringPage({ params }: { params: Promise<{ periodId: string }> }) {
@@ -54,7 +54,7 @@ async function PeriodScoringContent({ params }: { params: Promise<{ periodId: st
   return (
     <>
       <PageHeader
-        title={`${period.title ?? "Değerlendirme dönemi"} · Soru puanlaması`}
+        title={`${period.title ?? "Değerlendirme Dönemi"} · Soru Puanlaması`}
         description={
           editable
             ? undefined

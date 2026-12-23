@@ -121,7 +121,7 @@ export function MentorOverviewView({
       aria-labelledby="mentor-overview-heading"
     >
       <PageHeader
-        title="Genel bakış"
+        title="Genel Bakış"
         titleId="mentor-overview-heading"
         actions={periodSelect}
       />

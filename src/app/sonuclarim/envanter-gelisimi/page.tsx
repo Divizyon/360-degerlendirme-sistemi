@@ -10,7 +10,7 @@ import {
 } from "@/features/results/my-inventory-progress-view";
 
 export const metadata: Metadata = {
-  title: "Envanter gelişimi",
+  title: "Envanter Gelişimi",
 };
 
 type SearchParams = Record<string, string | string[] | undefined>;

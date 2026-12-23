@@ -26,7 +26,7 @@ function render(initialStep?: WizardStepId) {
 describe("PeriodCreateWizard", () => {
   it("starts on the sprint step with the step indicator and only an İleri button", () => {
     const html = render();
-    expect(html).toContain("Değerlendirme oluştur");
+    expect(html).toContain("Değerlendirme Oluştur");
     expect(html).toContain('aria-label="Adımlar"');
     for (const label of ["Sprint", "Türler", "Atamalar", "Formlar", "Takvim", "Kontrol"]) {
       expect(html).toContain(label);

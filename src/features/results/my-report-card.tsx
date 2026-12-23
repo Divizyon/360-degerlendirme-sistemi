@@ -26,7 +26,7 @@ export function MyReportCard({ period, fullName }: { period: JourneyPeriod; full
       <article className="flex flex-col gap-6 rounded-[var(--radius-card)] border border-[var(--border-card)] bg-[var(--bg-surface)] p-8 print:border-0 print:bg-transparent print:p-0">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1>{fullName ?? "Sonuç karnem"}</h1>
+            <h1>{fullName ?? "Sonuç Karnem"}</h1>
             <p className="mt-1 text-[var(--text-secondary)]">{period.title}</p>
           </div>
           <div className="text-right">

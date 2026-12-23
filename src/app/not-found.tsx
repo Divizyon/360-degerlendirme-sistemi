@@ -16,7 +16,7 @@ export default function NotFound() {
   return (
     <div className="flex flex-col gap-6">
       <h1>
-        Sayfa bulunamadı
+        Sayfa Bulunamadı
       </h1>
       <EmptyState
         icon={<FileQuestionMark />}

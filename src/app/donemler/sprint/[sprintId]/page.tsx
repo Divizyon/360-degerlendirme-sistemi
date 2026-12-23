@@ -12,7 +12,7 @@ import { getSprintPageData } from "@/features/period/sprint-page-data";
 import { SprintPageView } from "@/features/period/sprint-page-view";
 
 export const metadata: Metadata = {
-  title: "Sprint değerlendirmeleri",
+  title: "Sprint Değerlendirmeleri",
 };
 
 type PageProps = {

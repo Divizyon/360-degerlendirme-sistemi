@@ -190,9 +190,9 @@ describe("QuestionBankList — Sil (Efe, 21 Ara)", () => {
 describe("BankQuestionForm — new question", () => {
   it("starts empty with a new question title and an add button", () => {
     const html = renderToStaticMarkup(<BankQuestionForm question={null} competencies={competencies} />);
-    expect(html).toContain("Yeni soru");
+    expect(html).toContain("Yeni Soru");
     expect(html).toContain("Havuza ekle");
-    expect(html).not.toContain("Soruyu düzenle");
+    expect(html).not.toContain("Soruyu Düzenle");
     expect(html).toContain("İletişim");
     // No relation is checked in advance.
     expect(html).not.toMatch(/type="checkbox"[^>]*checked/);
@@ -212,7 +212,7 @@ describe("BankQuestionForm — new question", () => {
         competencies={competencies}
       />,
     );
-    expect(html).toContain("Soruyu düzenle");
+    expect(html).toContain("Soruyu Düzenle");
     expect(html).toContain("Kaydet");
     // A scale question has no comment kind (UI 13).
     expect(html).not.toContain("Yorum türü");

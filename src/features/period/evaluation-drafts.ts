@@ -17,7 +17,7 @@ import { EVALUATION_TYPES, type EvaluationTypeKey } from "./evaluation-types";
 
 export const DRAFTS_PATH = "/donemler/yeni/taslaklar";
 export const DRAFTS_BUTTON_LABEL = "Taslak değerlendirmeler";
-export const DRAFTS_PAGE_TITLE = "Yarım kalan oluşturmalar";
+export const DRAFTS_PAGE_TITLE = "Yarım Kalan Oluşturmalar";
 export const DRAFTS_PAGE_DESCRIPTION =
   "Oluşturulurken yarıda bırakılan değerlendirmeler. Program ekibi hepsini görür; devam edince kalınan adımdan sürer. Bunlar henüz dönem değildir.";
 

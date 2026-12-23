@@ -88,7 +88,7 @@ export function CompetencyForm({ competency }: { competency: CompetencyFormValue
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
       <div className="flex flex-col gap-2">
         <BackLink href={backHref}>{isNew ? "Yetkinliklere dön" : "Yetkinliğe dön"}</BackLink>
-        <h1>{isNew ? "Yeni yetkinlik" : "Yetkinliği düzenle"}</h1>
+        <h1>{isNew ? "Yeni Yetkinlik" : "Yetkinliği Düzenle"}</h1>
       </div>
 
       <Card className="w-full">

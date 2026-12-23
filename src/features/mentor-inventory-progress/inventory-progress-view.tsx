@@ -41,7 +41,7 @@ const STATUS_NOTES: Record<Exclude<MemberProgress["status"], "compared">, string
 
 type View = "members" | "sections";
 
-const TITLE = "Envanter gelişimi";
+const TITLE = "Envanter Gelişimi";
 
 export function InventoryProgressView({
   data,
@@ -114,8 +114,8 @@ function GroupPicker({ groups, selected, view }: { groups: GroupOption[]; select
 /** "Üye bazında" / "Bölüm karşılaştırması" as browser tabs at the top (UI/UX review, Efe 23 Ara). */
 function viewTabs(groupKey: string) {
   return [
-    { key: "members", label: "Üye bazında", href: teamProgressHref(groupKey) },
-    { key: "sections", label: "Bölüm karşılaştırması", href: teamProgressHref(groupKey, { sectionView: true }) },
+    { key: "members", label: "Üye Bazında", href: teamProgressHref(groupKey) },
+    { key: "sections", label: "Bölüm Karşılaştırması", href: teamProgressHref(groupKey, { sectionView: true }) },
   ];
 }
 

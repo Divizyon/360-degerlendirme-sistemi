@@ -41,8 +41,8 @@ describe("AppNav mobile bottom bar", () => {
     expect(mobileNav).not.toContain("truncate");
     expect(mobileNav).toContain(">Görevler</span>");
     expect(mobileNav).toContain(">Sonuçlar</span>");
-    expect(mobileNav).toContain(">Ekip sonuçları</span>");
-    expect(mobileNav).toContain(">Genel bakış</span>");
+    expect(mobileNav).toContain(">Ekip Sonuçları</span>");
+    expect(mobileNav).toContain(">Genel Bakış</span>");
     // Geri bildirimler moved to "Diğer" when Genel bakış became the first tab.
     expect(mobileNav).not.toContain(">Geri bildirim</span>");
     expect(mobileNav).toContain(">Diğer</span>");
@@ -52,7 +52,7 @@ describe("AppNav mobile bottom bar", () => {
     expect(mobileNav).toContain('title="Sonuçlarım"');
     // Desktop sidebar keeps full labels
     expect(html).toContain(">Değerlendirmelerim</span>");
-    expect(html).toContain(">Geri bildirimler</span>");
+    expect(html).toContain(">Geri Bildirimler</span>");
   });
 
   it("allows 5-tab program_ekibi labels to shrink and wrap without truncate", () => {
@@ -64,9 +64,9 @@ describe("AppNav mobile bottom bar", () => {
     expect(mobileNav).toContain("min-w-0");
     expect(mobileNav).toContain("break-words");
     expect(mobileNav).not.toContain("truncate");
-    // Efe (23 Ara): /sonuclar/ekipler is "Sprint sonuçları" in both menus; no Envanter sonuçları item.
-    expect(mobileNav).toContain(">Sprint sonuçları</span>");
-    expect(html).not.toContain("Envanter sonuçları");
+    // Efe (23 Ara): /sonuclar/ekipler is "Sprint Sonuçları" in both menus; no Envanter sonuçları item.
+    expect(mobileNav).toContain(">Sprint Sonuçları</span>");
+    expect(html).not.toContain("Envanter Sonuçları");
     expect(mobileNav).not.toContain("Ekip sonuçları");
     expect(mobileNav).toContain(">Diğer</span>");
     expect(html).not.toContain("Program ve ekip sonuçları");

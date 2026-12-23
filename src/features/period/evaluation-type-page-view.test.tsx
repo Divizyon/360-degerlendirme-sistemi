@@ -61,7 +61,7 @@ describe("EvaluationTypePageView", () => {
     const html = renderToStaticMarkup(<EvaluationTypePageView {...data()} typeKey="progress_survey" direction="hak" />);
     expect(html).toContain('href="/donemler/p1"');
     expect(html).toContain("Divizyon Günlüğü");
-    expect(html).toContain("İlerleme anketi");
+    expect(html).toContain("İlerleme Anketi");
     expect(html).toContain("SPR-01 · Divizyon Günlüğü · 2 / 2 tamamlandı");
     expect(html).toContain('href="/donemler/p1/sorular"');
     expect(html).toContain("Formu gör");
@@ -87,7 +87,7 @@ describe("EvaluationTypePageView", () => {
   it("shows the six tabs on the Öz page too", () => {
     const html = renderToStaticMarkup(<EvaluationTypePageView {...data()} typeKey="self" direction="hak" />);
     expect(html).toMatch(/aria-current="page"[^>]*href="\/donemler\/p1\/tur\/self"/);
-    for (const label of ["İlerleme anketi", "Öz", "Akran", "Lead", "Teknik", "Mentor"]) {
+    for (const label of ["İlerleme Anketi", "Öz", "Akran", "Lead", "Teknik", "Mentor"]) {
       expect(html).toContain(`</svg>${label}</a>`);
     }
     expect(html).toContain("0 / 0 tamamlandı");

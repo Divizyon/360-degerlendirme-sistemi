@@ -10,7 +10,7 @@ import { getPeriodAssignmentsData } from "@/features/period/period-assignments-d
 import { PERIOD_LIST_PATH } from "@/features/period/period-list-filters";
 
 export const metadata: Metadata = {
-  title: "Dönem atamaları",
+  title: "Dönem Atamaları",
 };
 
 export default function PeriodAssignmentsPage({

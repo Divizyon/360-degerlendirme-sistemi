@@ -9,7 +9,7 @@ import { GrowthHomeView } from "@/features/growth-comparison/growth-home-view";
 import type { GrowthSearchParams } from "@/features/growth-comparison/selection";
 
 export const metadata: Metadata = {
-  title: "Gelişim karşılaştırması",
+  title: "Gelişim Karşılaştırması",
 };
 
 type GrowthComparisonPageProps = { searchParams: Promise<GrowthSearchParams> };

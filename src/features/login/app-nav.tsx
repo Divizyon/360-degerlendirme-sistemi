@@ -656,7 +656,7 @@ export function AppNav({
               <span aria-hidden="true" data-sheet-wordmark="" className="inline-flex">
                 <Wordmark360 subtitle="always" className="text-[22px] lg:text-[22px]" />
               </span>
-              <DialogTitle>Diğer sayfalar</DialogTitle>
+              <DialogTitle>Diğer Sayfalar</DialogTitle>
             </DialogHeader>
             <nav aria-label="Diğer menü öğeleri" className="mt-4 flex flex-col gap-1">
               {mobileNav.moreItems.map((item) => {

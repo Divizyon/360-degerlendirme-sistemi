@@ -46,7 +46,7 @@ const NAV_ITEMS = {
   // Katılımcının açılış sayfası; program ekibinin aynı adlı sayfası ayrıdır (/genel-bakis).
   participantOverview: {
     href: "/ozetim",
-    label: "Genel bakış",
+    label: "Genel Bakış",
     icon: LayoutDashboard,
   },
   myEvaluations: {
@@ -71,22 +71,22 @@ const NAV_ITEMS = {
   // Efe (23 Ara): the mentor's own "Genel bakış" (a separate address, as the participant's /ozetim).
   mentorOverview: {
     href: "/mentor-genel-bakis",
-    label: "Genel bakış",
+    label: "Genel Bakış",
     icon: LayoutDashboard,
   },
   mentorTeamResults: {
     href: "/ekip-sonuclarim",
-    label: "Ekip sonuçları",
+    label: "Ekip Sonuçları",
     icon: Users,
   },
   mentorInventoryProgress: {
     href: "/envanter-gelisimi",
-    label: "Envanter gelişimi",
+    label: "Envanter Gelişimi",
     icon: TrendingUp,
   },
   myFeedbacks: {
     href: "/geri-bildirimler",
-    label: "Geri bildirimler",
+    label: "Geri Bildirimler",
     mobileLabel: "Geri bildirim",
     icon: MessageSquare,
     // The program team opens its forms from here; other roles have "Değerlendirmelerim" earlier in the menu, which wins.
@@ -99,35 +99,35 @@ const NAV_ITEMS = {
   },
   questionBank: {
     href: "/soru-havuzu",
-    label: "Soru havuzu",
+    label: "Soru Havuzu",
     icon: BookOpen,
   },
   overview: {
     href: "/genel-bakis",
-    label: "Genel bakış",
+    label: "Genel Bakış",
     icon: LayoutDashboard,
   },
   progress: {
     href: "/ilerleme",
-    label: "Değerlendirme takibi",
+    label: "Değerlendirme Takibi",
     icon: Activity,
   },
   teamResults: {
     href: "/sonuclar/ekipler",
     // Efe (23 Ara): "Sprint sonuçları", same as the page title. The envanter view (?gorunum=envanter) has no menu item.
-    label: "Sprint sonuçları",
+    label: "Sprint Sonuçları",
     icon: Users,
   },
   comparison: {
     href: "/karsilastirma/gelisim",
-    label: "Gelişim karşılaştırması",
+    label: "Gelişim Karşılaştırması",
     icon: ArrowLeftRight,
     matchPrefixes: ["/karsilastirma"],
   },
   peerReviewGrants: {
     href: "/akran-inceleme-yetkisi",
     // Efe (22 Ara): görünen ad; URL aynı.
-    label: "Hesap yetkisi",
+    label: "Hesap Yetkisi",
     icon: UserCheck,
   },
 } as const satisfies Record<string, NavItem>;

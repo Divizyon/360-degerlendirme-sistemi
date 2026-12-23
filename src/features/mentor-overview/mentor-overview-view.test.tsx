@@ -133,7 +133,7 @@ describe("MentorOverviewView", () => {
 
   it("shows the page title, the forms progress and the team's change with an arrow", () => {
     const html = renderToStaticMarkup(<MentorOverviewView {...props()} />);
-    expect(html).toContain("Genel bakış");
+    expect(html).toContain("Genel Bakış");
     expect(html).toContain("%75");
     // Team average 3,0 → 3,5: an upward change.
     expect(html).toContain("lucide-arrow-up");

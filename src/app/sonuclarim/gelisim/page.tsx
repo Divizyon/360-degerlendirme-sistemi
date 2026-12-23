@@ -11,7 +11,7 @@ import {
 } from "@/features/results/my-progress-view";
 
 export const metadata: Metadata = {
-  title: "Yetkinlik gelişimim",
+  title: "Yetkinlik Gelişimim",
 };
 
 type SearchParams = Record<string, string | string[] | undefined>;

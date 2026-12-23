@@ -41,9 +41,9 @@ describe("EvaluationDraftsView (Efe, 21 Ara)", () => {
   it("lists each draft with kind, name, step, last editor and time, Devam et and Sil", () => {
     const html = renderToStaticMarkup(<EvaluationDraftsView drafts={[sprintDraft, inventoryDraft]} />);
 
-    expect(html).toMatch(/<h1[^>]*>Yarım kalan oluşturmalar<\/h1>/);
+    expect(html).toMatch(/<h1[^>]*>Yarım Kalan Oluşturmalar<\/h1>/);
     // Back to the choice screen.
-    expect(html).toMatch(/<a [^>]*href="\/donemler\/yeni"[^>]*>.*Değerlendirme oluştur<\/a>/);
+    expect(html).toMatch(/<a [^>]*href="\/donemler\/yeni"[^>]*>.*Değerlendirme Oluştur<\/a>/);
 
     const rows = html.match(/<li[^>]*data-slot="evaluation-draft"[\s\S]*?<\/li>/g) ?? [];
     expect(rows).toHaveLength(2);
@@ -69,7 +69,7 @@ describe("EvaluationDraftsView (Efe, 21 Ara)", () => {
     const html = renderToStaticMarkup(<EvaluationDraftsView drafts={[]} />);
     expect(html).toContain(DRAFTS_EMPTY_TITLE);
     expect(html).not.toContain('data-slot="evaluation-draft"');
-    expect(html).toMatch(/<a [^>]*href="\/donemler\/yeni"[^>]*>.*Değerlendirme oluştur<\/a>/);
+    expect(html).toMatch(/<a [^>]*href="\/donemler\/yeni"[^>]*>.*Değerlendirme Oluştur<\/a>/);
   });
 });
 

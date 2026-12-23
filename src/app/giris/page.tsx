@@ -12,7 +12,7 @@ import { getCurrentRole } from "@/lib/auth/guard";
 import { AUTH_MESSAGES } from "@/lib/auth/roles";
 
 export const metadata: Metadata = {
-  title: "Giriş yap",
+  title: "Giriş Yap",
 };
 
 type LoginPageProps = {

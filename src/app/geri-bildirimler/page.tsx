@@ -27,7 +27,7 @@ import {
 } from "@/features/my-feedback/my-feedback-view";
 
 export const metadata: Metadata = {
-  title: "Geri bildirimler",
+  title: "Geri Bildirimler",
 };
 
 type FeedbackHubPageProps = {
@@ -61,7 +61,7 @@ async function FeedbackHubContent({ searchParams }: FeedbackHubPageProps) {
   // no description line; the tab names say it.
   const renderHeader = (scope: FeedbackScope | null) => (
     <>
-      <PageHeader title="Geri bildirimler" titleId="feedback-hub-heading" />
+      <PageHeader title="Geri Bildirimler" titleId="feedback-hub-heading" />
       <FeedbackTopBar current={activeTab} scope={scope} />
     </>
   );

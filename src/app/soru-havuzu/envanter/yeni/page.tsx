@@ -12,7 +12,7 @@ import { questionSetHref } from "@/features/inventory-questions/question-set";
 import { BANK_INVENTORY_NEW_PATH, BANK_INVENTORY_PATH } from "@/features/question-bank/bank-sections";
 
 export const metadata: Metadata = {
-  title: "Yeni envanter sorusu",
+  title: "Yeni Envanter Sorusu",
 };
 
 export default function NewInventoryQuestionPage({ searchParams }: PageProps<"/soru-havuzu/envanter/yeni">) {
@@ -45,7 +45,7 @@ async function NewInventoryQuestionContent({
     <>
       <div className="flex flex-col gap-2">
         <BackLink href={returnPath}>Soru havuzuna dön</BackLink>
-        <h1>Yeni envanter sorusu</h1>
+        <h1>Yeni Envanter Sorusu</h1>
       </div>
 
       {!result.ok ? (

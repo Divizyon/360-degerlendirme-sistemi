@@ -10,7 +10,7 @@ import { getPeriodForEdit } from "@/features/period/period-edit-data";
 import { PERIOD_LIST_PATH } from "@/features/period/period-list-filters";
 
 export const metadata: Metadata = {
-  title: "Dönemi düzenle",
+  title: "Dönemi Düzenle",
 };
 
 export default function EditPeriodPage({ params }: PageProps<"/donemler/[periodId]/duzenle">) {
@@ -75,7 +75,7 @@ function MessageCard({ children }: { children: React.ReactNode }) {
   return (
     <Card className="mx-auto w-full max-w-4xl">
       <CardHeader>
-        <CardTitle as="h1">Dönemi düzenle</CardTitle>
+        <CardTitle as="h1">Dönemi Düzenle</CardTitle>
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>

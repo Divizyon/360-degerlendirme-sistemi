@@ -198,7 +198,7 @@ export function GrowthHomeView({ home }: { home: GrowthHome }) {
   return (
     <section className="space-y-5" aria-labelledby="growth-heading">
       {/* Efe (23 Ara): no description under the title; the choice cards start right below it. */}
-      <PageHeader title="Gelişim karşılaştırması" titleId="growth-heading" />
+      <PageHeader title="Gelişim Karşılaştırması" titleId="growth-heading" />
 
       {home.teams.length === 0 ? (
         <EmptyState

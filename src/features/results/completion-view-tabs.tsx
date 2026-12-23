@@ -47,8 +47,8 @@ export function CompletionViewTabs({
         label="Takip görünümü"
         current={activeView}
         tabs={[
-          { key: "sprint", label: "Sprint bazlı", href: sprintHref },
-          { key: "bagimsiz", label: "Sprintten bağımsız", href: standaloneHref },
+          { key: "sprint", label: "Sprint Bazlı", href: sprintHref },
+          { key: "bagimsiz", label: "Sprintten Bağımsız", href: standaloneHref },
         ]}
         className={cn("[&>[data-browser-tab-panel]]:p-3", empty && "[&>[data-browser-tab-panel]]:hidden")}
       >

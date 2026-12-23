@@ -66,7 +66,7 @@ describe("links", () => {
   });
 
   it("the wizard goes back to the choice screen", () => {
-    expect(WIZARD_BACK_LINK).toEqual({ href: "/donemler/yeni", label: "Değerlendirme oluştur" });
+    expect(WIZARD_BACK_LINK).toEqual({ href: "/donemler/yeni", label: "Değerlendirme Oluştur" });
   });
 
   it("the choice screen goes back to the iteration's list", () => {

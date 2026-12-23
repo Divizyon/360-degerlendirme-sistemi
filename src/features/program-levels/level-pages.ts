@@ -17,8 +17,8 @@ export const ITERATION_PARAM = "iterasyon";
 export const RESULTS_HREF = "/sonuclar/ekipler";
 
 export const LEVEL_PAGES = {
-  program: { title: "Program seviyesi belirleme", readOnlyTitle: "Program seviyesi", href: "/program-seviyesi" },
-  person: { title: "Kişi seviyesi belirleme", readOnlyTitle: "Kişi seviyesi", href: "/program-seviyesi/kisi" },
+  program: { title: "Program Seviyesi Belirleme", readOnlyTitle: "Program Seviyesi", href: "/program-seviyesi" },
+  person: { title: "Kişi Seviyesi Belirleme", readOnlyTitle: "Kişi Seviyesi", href: "/program-seviyesi/kisi" },
 } as const satisfies Record<LevelScope, { title: string; readOnlyTitle: string; href: string }>;
 
 export const OTHER_SCOPE: Record<LevelScope, LevelScope> = { program: "person", person: "program" };

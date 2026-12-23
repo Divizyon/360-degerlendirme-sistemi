@@ -77,7 +77,7 @@ export function BaselineComparisonView({
     >
       <BackLink href={GROWTH_COMPARISON_PATH}>Gelişim karşılaştırması</BackLink>
       <PageHeader
-        title="Başlangıç ve güncel sonuç karşılaştırması"
+        title="Başlangıç ve Güncel Sonuç Karşılaştırması"
         titleId="baseline-comparison-heading"
         actions={
           <>

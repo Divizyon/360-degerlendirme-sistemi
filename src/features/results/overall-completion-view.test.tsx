@@ -188,7 +188,7 @@ describe("OverallCompletionView dark card (tur 2)", () => {
 
     const html = renderToStaticMarkup(<OverallCompletionView data={data} />);
 
-    expect(html).toContain(">Değerlendirme takibi</h1>");
+    expect(html).toContain(">Değerlendirme Takibi</h1>");
     expect(html).toContain("Dönemin bitmesine");
     expect(html).toContain(">3 gün</p>");
     expect(html).toContain("Cum: 2 görev");

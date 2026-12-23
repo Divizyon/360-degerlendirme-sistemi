@@ -47,7 +47,7 @@ export function MyProgressView({ data }: { data: MyProgressPageData }) {
       <div className="flex flex-col gap-3">
         <BackLink href="/sonuclarim">Sonuçlarıma dön</BackLink>
         <h1 id="progress-heading">
-          Yetkinlik gelişimim
+          Yetkinlik Gelişimim
         </h1>
       </div>
 

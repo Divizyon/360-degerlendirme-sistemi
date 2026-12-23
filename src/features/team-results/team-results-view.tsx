@@ -254,7 +254,7 @@ export function TeamResultsView({
       description={subtitle}
       title={
         <>
-          Sprint sonuçları
+          Sprint Sonuçları
           <InfoTip
             text={
               audience === "director"
@@ -348,7 +348,7 @@ export function TeamResultsView({
 }
 
 const TABS: { id: TeamResultsTab; label: string }[] = [
-  { id: "overview", label: "Genel bakış" },
+  { id: "overview", label: "Genel Bakış" },
   { id: "people", label: "Kişiler" },
 ];
 

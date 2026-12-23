@@ -29,7 +29,7 @@ export type InventoryKindConfig = {
 
 export const INVENTORY_CONFIG: Record<InventoryKind, InventoryKindConfig> = {
   baseline_inventory: {
-    title: "Başlangıç envanteri aktarımı",
+    title: "Başlangıç Envanteri Aktarımı",
     templateUrl: "/aktarim/baslangic-envanteri/sablon",
     templateFileName: "baslangic-envanteri-sablonu.csv",
     noPeriodsMessage: "Başlangıç envanteri dönemi yok. Önce dönem oluşturulmalı ve sorular eklenmeli.",
@@ -37,7 +37,7 @@ export const INVENTORY_CONFIG: Record<InventoryKind, InventoryKindConfig> = {
     noTemplateItemsMessage: "Başlangıç envanteri maddeleri henüz tanımlanmadı.",
   },
   end_inventory: {
-    title: "Bitiş envanteri aktarımı",
+    title: "Bitiş Envanteri Aktarımı",
     templateUrl: "/aktarim/bitis-envanteri/sablon",
     templateFileName: "bitis-envanteri-sablonu.csv",
     noPeriodsMessage: "Bitiş envanteri dönemi yok. Önce dönem oluşturulmalı ve sorular eklenmeli.",

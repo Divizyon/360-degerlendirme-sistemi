@@ -12,7 +12,7 @@ import { PageHeader } from "@/components/ui-kit/page-header";
 import { saveWeightsAction } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Puan ağırlıkları",
+  title: "Puan Ağırlıkları",
 };
 
 export default function PeriodWeightsPage({ params }: { params: Promise<{ periodId: string }> }) {
@@ -54,7 +54,7 @@ async function PeriodWeightsContent({ params }: { params: Promise<{ periodId: st
 
   return (
     <>
-      <PageHeader title={`${period.title ?? "Değerlendirme dönemi"} · Puan ağırlıkları`} />
+      <PageHeader title={`${period.title ?? "Değerlendirme Dönemi"} · Puan Ağırlıkları`} />
       {/* The bound action still checks session, permission and the publishing lock on the server. */}
       <WeightsForm
         saved={saved}

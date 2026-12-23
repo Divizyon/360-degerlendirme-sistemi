@@ -10,7 +10,7 @@ export const PERSON_EVALUATION_PARAM = "degerlendirme";
 export const PERSON_TABS = [
   { id: "puanlar", label: "Puanlar" },
   { id: "envanter", label: "Envanter" },
-  { id: "yanitlar", label: "Sorular ve cevaplar" },
+  { id: "yanitlar", label: "Sorular ve Cevaplar" },
 ] as const;
 export type PersonTab = (typeof PERSON_TABS)[number]["id"];
 

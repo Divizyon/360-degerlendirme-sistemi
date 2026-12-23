@@ -74,7 +74,7 @@ describe("InventoryCreateScreen", () => {
   it("step 1 names the kind and sprint and lets the baseline's questions be picked", () => {
     const html = render({ state: { questionBodies: ["Soru q1"] } });
     expect(html).toMatch(/<a [^>]*href="\/donemler\?donem=8"[^>]*>.*Güz 2026 Dönemi<\/a>/);
-    expect(html).toMatch(/<h1[^>]*>Envanter testi oluştur<\/h1>/);
+    expect(html).toMatch(/<h1[^>]*>Envanter Testi Oluştur<\/h1>/);
     expect(html).toContain("Başlangıç envanteri · Sprint 1 · Marketplace");
     expect(html).toMatch(/aria-current="step"[^>]*>[\s\S]*?Sorular/);
     expect(textOf(html)).toContain("1 / 2 soru seçildi");

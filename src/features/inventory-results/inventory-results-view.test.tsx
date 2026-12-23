@@ -66,12 +66,12 @@ describe("InventoryResultsView", () => {
     expect(html).not.toContain("/sonuclar/ekipler/kisi/p2");
   });
 
-  it("başlık Envanter sonuçları; başlık satırında Sprint sonuçları bağlantısı ve seçiciler, Sonuç türü barı yok (Efe, 23 Ara)", () => {
+  it("başlık Envanter sonuçları; başlık satırında Sprint Sonuçları bağlantısı ve seçiciler, Sonuç türü barı yok (Efe, 23 Ara)", () => {
     const html = renderToStaticMarkup(
       <InventoryResultsView data={data("program")} selectors={<div data-slot="results-scope-selectors" />} />,
     );
-    expect(html).toMatch(/<h1[^>]*>Envanter sonuçları<\/h1>/);
-    expect(html).toMatch(/href="\/sonuclar\/ekipler\?iterasyon=97"[^>]*>Sprint sonuçları/);
+    expect(html).toMatch(/<h1[^>]*>Envanter Sonuçları<\/h1>/);
+    expect(html).toMatch(/href="\/sonuclar\/ekipler\?iterasyon=97"[^>]*>Sprint Sonuçları/);
     expect(html).toContain('data-slot="results-scope-selectors"');
     // Seçiciler başlığın ardından gelir (başlığın üstünde bar yok).
     expect(html.indexOf("<h1")).toBeLessThan(html.indexOf('data-slot="results-scope-selectors"'));
@@ -80,7 +80,7 @@ describe("InventoryResultsView", () => {
     const empty = renderToStaticMarkup(
       <InventoryResultsView data={{ ...data("program"), inventory: null }} selectors={<div data-slot="results-scope-selectors" />} />,
     );
-    expect(empty).toMatch(/<h1[^>]*>Envanter sonuçları<\/h1>/);
+    expect(empty).toMatch(/<h1[^>]*>Envanter Sonuçları<\/h1>/);
     expect(empty).toContain('data-slot="results-scope-selectors"');
   });
 
@@ -130,8 +130,8 @@ describe("ResultsScopeSelectors", () => {
     expect(renderToStaticMarkup(<ResultsScopeSelectors current="envanter" iterationId={97} sprintId={122} teamId={2} />)).toBe("");
     const html = renderToStaticMarkup(<ResultsScopeSelectors current="envanter" iterations={iterations} iterationId={97} />);
     expect(html).not.toContain("Sonuç türü");
-    expect(html).not.toContain("Sprint sonuçları");
-    expect(html).not.toContain("Envanter sonuçları");
+    expect(html).not.toContain("Sprint Sonuçları");
+    expect(html).not.toContain("Envanter Sonuçları");
     expect(html).toContain("Dönem");
   });
 

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { TeamDetailPage } from "@/features/results/team-detail-page";
 
 export const metadata: Metadata = {
-  title: "Değerlendirme takibi: ekip",
+  title: "Değerlendirme Takibi: Ekip",
 };
 
 type PageProps = {

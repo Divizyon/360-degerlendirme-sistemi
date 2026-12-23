@@ -24,7 +24,7 @@ import { buildFormsSummary } from "@/features/participant-overview/overview";
 import type { ActionResult } from "@/lib/action-result";
 
 export const metadata: Metadata = {
-  title: "Genel bakış",
+  title: "Genel Bakış",
 };
 
 export default function MentorOverviewPage({

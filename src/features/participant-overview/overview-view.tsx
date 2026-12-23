@@ -37,7 +37,7 @@ type OverviewViewProps = {
 export function OverviewView({ forms, trend, comment, news }: OverviewViewProps) {
   return (
     <section className="flex w-full flex-col gap-5" aria-labelledby="participant-overview-heading">
-      <PageHeader titleId="participant-overview-heading" title="Genel bakış" />
+      <PageHeader titleId="participant-overview-heading" title="Genel Bakış" />
       {forms.ok ? (
         <FormsSection summary={forms.data} />
       ) : (

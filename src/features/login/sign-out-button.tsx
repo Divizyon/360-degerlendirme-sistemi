@@ -60,7 +60,7 @@ export function SignOutButton({
         {...props}
       >
         <LogOut className="size-4 shrink-0" aria-hidden="true" />
-        <span>{isSigningOut ? "Çıkış yapılıyor…" : "Çıkış yap"}</span>
+        <span>{isSigningOut ? "Çıkış yapılıyor…" : "Çıkış Yap"}</span>
       </button>
     );
   }
@@ -69,7 +69,7 @@ export function SignOutButton({
     return (
       <button
         type="button"
-        aria-label={isSigningOut ? "Çıkış yapılıyor…" : "Çıkış yap"}
+        aria-label={isSigningOut ? "Çıkış yapılıyor…" : "Çıkış Yap"}
         disabled={isDisabled}
         aria-disabled={isDisabled || undefined}
         aria-busy={isSigningOut || undefined}
@@ -97,7 +97,7 @@ export function SignOutButton({
       className={className}
       {...props}
     >
-      Çıkış yap
+      Çıkış Yap
     </Button>
   );
 }

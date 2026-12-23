@@ -13,7 +13,7 @@ import { parseEvaluationTypeKey } from "@/features/period/evaluation-types";
 import { PERIOD_LIST_PATH } from "@/features/period/period-list-filters";
 
 export const metadata: Metadata = {
-  title: "Değerlendirme türü",
+  title: "Değerlendirme Türü",
 };
 
 type PageProps = {

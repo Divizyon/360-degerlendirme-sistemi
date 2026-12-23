@@ -26,7 +26,7 @@ import { parseBankFilter } from "@/features/question-bank/schemas";
 import { checkPermission, getCurrentRole } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
-  title: "Soru havuzu",
+  title: "Soru Havuzu",
 };
 
 export default function QuestionBankPage({ searchParams }: PageProps<"/soru-havuzu">) {
@@ -125,7 +125,7 @@ async function InventorySection({ iterationParam }: { iterationParam: string | s
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Soru havuzu"
+        title="Soru Havuzu"
         // Efe (23 Ara): no description on either tab of Soru havuzu; the buttons start at the left.
         actions={
           canAdd ? (

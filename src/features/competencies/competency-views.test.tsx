@@ -80,7 +80,7 @@ describe("CompetencyDetail", () => {
 describe("CompetencyForm", () => {
   it("has name, type, description and active fields", () => {
     const html = renderToStaticMarkup(<CompetencyForm competency={null} />);
-    expect(html).toContain("Yeni yetkinlik");
+    expect(html).toContain("Yeni Yetkinlik");
     for (const id of ["name", "type", "description"]) expect(html).toContain(`id="${id}"`);
     expect(html).toMatch(/<input id="isActive" type="checkbox"/);
     expect(html).toContain("Ortak yetkinlik");
