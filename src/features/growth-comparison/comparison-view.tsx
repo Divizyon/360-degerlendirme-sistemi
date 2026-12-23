@@ -22,7 +22,8 @@ import { Delta, SectionNote, SideDot, SideLegend, sideValueText } from "./parts"
 import { PeopleCard } from "./people-card";
 import { personHrefs } from "./person-links";
 import { GROWTH_PATH, type ComparisonKind } from "./selection";
-import { BOTH_SIDES, changeLineColor, formatScaleTick, pairLefts, scorePercent, scoreScale, SIDE_COLORS } from "./side-style";
+import { ScoreRail } from "./score-rail";
+import { scorePercent, SIDE_COLORS } from "./side-style";
 import { describeComparison } from "./summary";
 
 const KIND_LABELS: Record<ComparisonKind, string> = {
@@ -78,48 +79,6 @@ function SideScore({ side, summary }: { side: "first" | "second"; summary: SideS
         </div>
       </div>
       <p className="font-heading text-[3rem] leading-none font-semibold">{formatScoreValue(summary.score)}</p>
-    </div>
-  );
-}
-
-function ScoreRail({ first, second, judged }: { first: number | null; second: number | null; judged: boolean }) {
-  const scores = [first, second].filter((score) => score !== null);
-  const [low, high] = [Math.min(...scores), Math.max(...scores)];
-  // Efe (23 Ara): the axis zooms in to the two scores (scoreScale); close dots stay >= 24px apart.
-  const scale = scoreScale(scores);
-  const lefts = pairLefts(scale, low, high);
-  const sameScore = scores.length === 2 && low === high;
-  const leftOf = (score: number) =>
-    scores.length < 2 || sameScore ? `${scale.percent(score)}%` : score === low ? lefts.low : lefts.high;
-  return (
-    <div aria-hidden="true" className="mx-2.5">
-      <div className="relative h-2 rounded-[var(--radius-card)] bg-[var(--bg-muted)]">
-        {scores.length === 2 && !sameScore ? (
-          <span
-            data-slot="change-line"
-            className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full"
-            style={{ left: lefts.low, right: `calc(100% - ${lefts.high})`, background: changeLineColor(first, second, judged) }}
-          />
-        ) : null}
-        {(["first", "second"] as const).map((side) => {
-          const score = side === "first" ? first : second;
-          return score === null ? null : (
-            <span
-              key={side}
-              className="absolute top-1/2 size-5 -translate-1/2 rounded-full border-2 border-[var(--bg-surface)]"
-              style={{ left: leftOf(score), background: sameScore ? BOTH_SIDES : SIDE_COLORS[side] }}
-            />
-          );
-        })}
-      </div>
-      <div className="relative mt-3 h-5 text-[13px] text-[var(--text-secondary)] tabular-nums">
-        {scale.ticks.map((tick) => (
-          <span key={tick} className="absolute -translate-x-1/2" style={{ left: `${scale.percent(tick)}%` }}>
-            {formatScaleTick(tick)}
-          </span>
-        ))}
-      </div>
-      {scale.zoomed ? <p className="mt-1 text-center text-xs text-[var(--text-secondary)]">Ölçek: {scale.label}</p> : null}
     </div>
   );
 }

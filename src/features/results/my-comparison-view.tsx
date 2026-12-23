@@ -15,6 +15,8 @@ import { formatScore, RELATIONS } from "./calculate-results";
 import { changeDirection, describeChange, type MyComparisonCell } from "./compare-my-periods";
 import { COMPARISON_MESSAGES, COMPARISON_PATH, RELATION_PARAM, SignedDifference } from "./comparison-cells";
 import { iterationOptions, orderPickerPeriods } from "./comparison-overview";
+import { ScoreRail } from "@/features/growth-comparison/score-rail";
+
 import { CompetencyComparisonTable } from "./competency-comparison-table";
 import { CompetencyProfileCard } from "./competency-profile-card";
 import { JourneyCard } from "./journey-cards";
@@ -209,7 +211,6 @@ function Comparison({
   );
 }
 
-const MAX_SCORE = 5;
 /** With more periods the journey chart needs the full width, or a chosen period is scrolled out of view. */
 const MAX_SIDE_BY_SIDE_PERIODS = 5;
 
@@ -231,20 +232,9 @@ function DifferenceStrip({ first, second }: { first: JourneyPeriod; second: Jour
               <SignedDifference difference={difference} />
             )}
           </p>
-          <div aria-hidden="true" className="relative h-2 w-full rounded-[var(--radius-button)] bg-[var(--bg-muted)]">
-            {([["first", first.overall], ["second", second.overall]] as const).map(([side, score]) =>
-              score === null ? null : (
-                <span
-                  key={side}
-                  // The second dot is smaller, so equal scores show both.
-                  className={cn(
-                    "absolute top-1/2 -translate-1/2 rounded-full border-2 border-[var(--bg-surface)]",
-                    side === "first" ? "size-6" : "size-4",
-                  )}
-                  style={{ left: `${(score / MAX_SCORE) * 100}%`, background: PERIOD_COLORS[side] }}
-                />
-              ),
-            )}
+          {/* Same person, so the line between the dots shows the direction (up green, down red). */}
+          <div className="w-full">
+            <ScoreRail first={first.overall} second={second.overall} judged />
           </div>
           {extremes && <p className="text-center text-sm">{extremes}</p>}
         </div>

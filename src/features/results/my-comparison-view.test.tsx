@@ -95,7 +95,9 @@ const pickers = (html: string) => html.split("<noscript>").slice(1).map((part) =
 describe("MyComparisonView", () => {
   it("shows both overall scores with the signed difference and the extremes (AC2, AC3)", () => {
     const shown = text(render(page()));
-    expect(shown).toContain("Sprint 3 3,4 +0,6 En çok değişen Problem çözme, en az değişen İletişim ve Sorumluluk Sprint 5 4,0");
+    // Between the difference and the sentence: the zoomed axis ticks and its scale note (Efe 23 Ara, shared ScoreRail).
+    expect(shown).toMatch(/Sprint 3 3,4 \+0,6 [\d, ]+Ölçek: 3,25–4,25 En çok değişen Problem çözme, en az değişen İletişim ve Sorumluluk Sprint 5 4,0/);
+    expect(render(page())).toContain('data-slot="change-line"');
   });
 
   it("explains a missing overall score and calculates no difference", () => {
