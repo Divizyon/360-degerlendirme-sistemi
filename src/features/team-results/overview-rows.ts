@@ -3,6 +3,7 @@
 //
 // Dönemler arası seyirde bir sprint adı bir çizgidir (ör. "Sprint 2"): her dönemde aynı adlı sprintin puanı. Satırın
 // sprintId'si çizginin kimliğidir: gösterilen dönemdeki aynı adlı sprintin kimliği (önceki dönemlerde de).
+import { averageCompetencyScores } from "./competency-changes";
 import { sprintScore, type PeriodTotal } from "./team-results-extras";
 
 export type OverviewRow = {
@@ -20,6 +21,20 @@ export type OverviewRow = {
   submitted: number;
   /** Atanan form. */
   expected: number;
+};
+
+/**
+ * Dönem × sprint çizgisi × yetkinlik puanı: dönemdeki katılımcıların birleşik yetkinlik puanlarının ortalaması
+ * (averageCompetencyScores). Yetkinlik değişimi tablosu bunlardan kurulur (competency-changes.ts).
+ */
+export type OverviewCompetencyRow = {
+  competencyId: string;
+  name: string;
+  /** Çizgi kimliği (OverviewRow.sprintId ile aynı). */
+  sprintId: number;
+  iterationId: number;
+  /** Puan yoksa null. */
+  average: number | null;
 };
 
 export type OverviewPeriod = {
@@ -44,6 +59,8 @@ export type ResultsOverviewData = {
   selectedSprintId: number | null;
   /** Gösterilen dönemdeki farklı kişi sayısı; kişi verisi okunamadıysa null. */
   peopleCount: number | null;
+  /** Yetkinlik puanları (dönem × çizgi × yetkinlik); okunmadıysa yok, tablo gösterilmez. */
+  competencyRows?: OverviewCompetencyRow[];
 };
 
 const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
@@ -98,6 +115,10 @@ export function buildOverviewData(input: {
   forms?: readonly { periodId: string; assignedCount: number; completedCount: number }[];
   /** Gösterilen dönemin (dönem, kişi) satırları; farklı kişi sayısı için. */
   participants?: readonly { periodId: string; participantId: string }[];
+  /** Katılımcıların birleşik yetkinlik puanları (participant_results, rater_type ve rater_id boş). */
+  competencyScores?: readonly { periodId: string; competencyId: string; score: number | null }[];
+  /** Yetkinlik adları; adı bulunamayan yetkinlik "Adı bulunamayan yetkinlik" olur. */
+  competencies?: readonly { id: string; name: string }[];
   selectedSprintId: number | null;
 }): ResultsOverviewData | null {
   const periodsBySprint = new Map<number, string[]>();
@@ -142,11 +163,15 @@ export function buildOverviewData(input: {
     return new Set((input.participants ?? []).filter((row) => set.has(row.periodId)).map((row) => row.participantId)).size;
   };
 
+  /** Bir dönemde çizginin (aynı adlı sprintlerin) yayımlanmış dönem kimlikleri. */
+  const linePeriodIds = (iterationId: number, name: string) =>
+    sprints
+      .filter((sprint) => sprint.iterationId === iterationId && nameKey(sprint.name) === nameKey(name))
+      .flatMap((sprint) => periodsBySprint.get(sprint.id) ?? []);
+
   const rows: OverviewRow[] = periods.flatMap((period) =>
     lines.flatMap((line) => {
-      const periodIds = sprints
-        .filter((sprint) => sprint.iterationId === period.iterationId && nameKey(sprint.name) === nameKey(line.name))
-        .flatMap((sprint) => periodsBySprint.get(sprint.id) ?? []);
+      const periodIds = linePeriodIds(period.iterationId, line.name);
       if (periodIds.length === 0) return [];
       const score = sprintScore(periodIds, input.totals);
       const isCurrent = period.iterationId === input.iterationId;
@@ -169,6 +194,31 @@ export function buildOverviewData(input: {
     .filter((sprint) => sprint.iterationId === input.iterationId)
     .flatMap((sprint) => periodsBySprint.get(sprint.id) ?? []);
 
+  // Yetkinlik puanları: OverviewRow'larla aynı dönem × çizgi gruplarından; yetkinlikler ada göre.
+  let competencyRows: OverviewCompetencyRow[] | undefined;
+  if (input.competencyScores !== undefined) {
+    const scores = input.competencyScores;
+    const nameById = new Map((input.competencies ?? []).map((item) => [item.id, item.name]));
+    const nameOf = (id: string) => nameById.get(id) ?? "Adı bulunamayan yetkinlik";
+    competencyRows = periods
+      .flatMap((period) =>
+        lines.flatMap((line) => {
+          const periodIds = linePeriodIds(period.iterationId, line.name);
+          if (periodIds.length === 0) return [];
+          return [...averageCompetencyScores(periodIds, scores)].map(
+            ([competencyId, average]): OverviewCompetencyRow => ({
+              competencyId,
+              name: nameOf(competencyId),
+              sprintId: line.sprintId,
+              iterationId: period.iterationId,
+              average,
+            }),
+          );
+        }),
+      )
+      .toSorted((a, b) => a.name.localeCompare(b.name, "tr"));
+  }
+
   return {
     iterationId: input.iterationId,
     iterationName: rawName(input.iterationId),
@@ -177,5 +227,6 @@ export function buildOverviewData(input: {
     rows,
     selectedSprintId: lines.some((line) => line.sprintId === input.selectedSprintId) ? input.selectedSprintId : null,
     peopleCount: input.participants ? distinctPeople(currentPeriodIds) : null,
+    ...(competencyRows === undefined ? {} : { competencyRows }),
   };
 }

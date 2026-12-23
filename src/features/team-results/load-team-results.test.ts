@@ -446,6 +446,47 @@ describe("loadTeamResults özet verisi (086)", () => {
     expect(deps.listIterations).toHaveBeenCalledWith([10, 11]);
   });
 
+  it("yetkinlik puanları gösterilen ve önceki dönemin dönemlerinden, birleşik satırlardan okunur", async () => {
+    const listProgramParticipantResults = vi.fn(async (ids: string[]): Promise<unknown> => {
+      const rows = [
+        { period_id: "k-a", participant_id: "kisi-1", competency_id: "c1", rater_type: null, rater_id: null, avg_score: "4.00", rater_count: 3 },
+        { period_id: "a-a", participant_id: "kisi-1", competency_id: "c1", rater_type: null, rater_id: null, avg_score: "4.40", rater_count: 3 },
+        { period_id: "a-b", participant_id: "kisi-2", competency_id: "c1", rater_type: null, rater_id: null, avg_score: "4.20", rater_count: 3 },
+        // İlişki satırı yetkinlik puanına girmez.
+        { period_id: "a-b", participant_id: "kisi-2", competency_id: "c1", rater_type: "self", rater_id: null, avg_score: "1.00", rater_count: 1 },
+      ];
+      return rows.filter((row) => ids.includes(row.period_id));
+    });
+    const deps = overviewDeps({ listProgramParticipantResults });
+    const result = await loadTeamResults(null, deps);
+    if (!result.ok) throw new Error(result.message);
+    expect(listProgramParticipantResults).toHaveBeenCalledWith(["k-a", "a-a", "a-b"]);
+    const rows = result.data.overview?.competencyRows ?? [];
+    expect(rows.map(({ competencyId, name, sprintId, iterationId }) => [competencyId, name, sprintId, iterationId])).toEqual([
+      ["c1", "İletişim", 2, 10],
+      ["c1", "İletişim", 2, 11],
+    ]);
+    expect(rows[0].average).toBe(4);
+    expect(rows[1].average).toBeCloseTo(4.3);
+  });
+
+  it("yetkinlik okuması hata verirse özet yine kurulur, tablo verisi olmaz", async () => {
+    let calls = 0;
+    const deps = overviewDeps({
+      listProgramParticipantResults: vi.fn(async (): Promise<unknown> => {
+        calls += 1;
+        // İlk çağrı Program geneli; ikinci çağrı özet yetkinlikleri.
+        if (calls > 1) throw new Error("bağlantı koptu");
+        return [];
+      }),
+    });
+    const result = await loadTeamResults(null, deps);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.overview?.rows).toHaveLength(2);
+    expect(result.data.overview).not.toHaveProperty("competencyRows");
+    expect(deps.logError).toHaveBeenCalled();
+  });
+
   it("yetki yoksa özet verisi de okunmaz", async () => {
     const deps = overviewDeps({ authorize: vi.fn(async () => ({ ok: false as const, message: "Yetkiniz yok." })) });
     const result = await loadTeamResults(null, deps);

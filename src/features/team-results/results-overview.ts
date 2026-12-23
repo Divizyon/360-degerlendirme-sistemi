@@ -3,6 +3,7 @@
 import { resultsModeHref } from "@/features/inventory-results/results-mode";
 import { sprintPageHref } from "@/features/period/sprint-page";
 
+import { buildCompetencyChangeTable, type CompetencyChangeTable } from "./competency-changes";
 import type { OverviewRow, ResultsOverviewData } from "./overview-rows";
 
 /** Ortalamaya giren satır: puan ve ağırlığı (kişi), formlar. */
@@ -50,6 +51,11 @@ export type ResultsSummaryModel = {
   columns: SprintColumn[];
   /** Sprint puan kartları, doğal sırada (sprint başlangıcı; overview-rows.ts'deki çizgi sırası), değişime göre değil. */
   cards: SprintCard[];
+  /**
+   * Kartların altındaki yetkinlik değişimi tablosu (competency-changes.ts): sütunlar kartların sırası ve değerleriyle.
+   * Yetkinlik puanı yoksa ya da önceki dönem yoksa null (tablo gösterilmez).
+   */
+  competencyChanges: CompetencyChangeTable | null;
   /** Dönem seçicisi: sonucu yayımlanmış dönemler, yeniden eskiye ("Aralık 2026"). */
   periods: { iterationId: number; name: string }[];
   iterationId: number;
@@ -222,6 +228,16 @@ export function sprintDetailHref(sprintId: number, iterationId: number, canOpenS
   return canOpenSprintPage ? sprintPageHref(sprintId, iterationId) : resultsModeHref("sprint", { iterationId, sprintId });
 }
 
+/** Sprintin önceki dönem puanı, gri yazı: "Kasım'da 4,20"; önceki dönem ya da puanı yoksa null. */
+export function sprintPreviousCaption(
+  column: Pick<SprintColumn, "points" | "previousIndex">,
+  previousLabel: string | null,
+): string | null {
+  if (previousLabel === null || column.previousIndex === null) return null;
+  const value = column.points[column.previousIndex]?.value ?? null;
+  return value === null ? null : `${toLocative(previousLabel)} ${formatScore(value)}`;
+}
+
 const TREND_OF = (delta: number | null): SprintColumn["trend"] =>
   delta === null ? "none" : delta > 0 ? "up" : delta < 0 ? "down" : "flat";
 
@@ -281,6 +297,18 @@ export function buildResultsSummaryModel(data: ResultsOverviewData, options: Sum
   });
   const columns = unsorted.toSorted(compareColumns);
   const cards = unsorted.map((column, index): SprintCard => ({ ...column, participation: participation([currentRows[index]]) }));
+  const competencyChanges = buildCompetencyChangeTable({
+    sprints: cards.map((card) => ({
+      sprintId: card.sprintId,
+      name: card.name,
+      score: card.score,
+      delta: card.delta,
+      previousCaption: sprintPreviousCaption(card, previous?.label ?? null),
+    })),
+    rows: data.competencyRows ?? [],
+    currentIterationId: current.iterationId,
+    previousIterationId: previous?.iterationId ?? null,
+  });
 
   return {
     average,
@@ -295,6 +323,7 @@ export function buildResultsSummaryModel(data: ResultsOverviewData, options: Sum
     peopleCount: data.peopleCount,
     columns,
     cards,
+    competencyChanges,
     periods: data.iterations,
     iterationId: data.iterationId,
   };

@@ -2,6 +2,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { CompetencyChangeTableCard } from "./competency-change-table";
+import type { CompetencyChangeTable } from "./competency-changes";
 import type { ResultsSummaryModel, SprintCard, SprintColumn } from "./results-overview";
 import { ResultsSummarySection, resultsSubtitle } from "./results-overview-view";
 import { SprintScoreCard, scoreBarPercent } from "./sprint-score-card";
@@ -55,6 +57,7 @@ const model: ResultsSummaryModel = {
     }),
   ],
   cards: [],
+  competencyChanges: null,
   periods: [{ iterationId: 7, name: "Aralık 2026" }],
   iterationId: 7,
 };
@@ -218,5 +221,110 @@ describe("resultsSubtitle", () => {
     expect(resultsSubtitle({ sprintCount: 4, peopleCount: 23 })).toBe("360° Değerlendirme · 4 sprint, 23 kişi");
     expect(resultsSubtitle({ sprintCount: 4, peopleCount: null })).toBe("360° Değerlendirme · 4 sprint");
     expect(resultsSubtitle(null)).toBe("360° Değerlendirme");
+  });
+});
+
+const competencyTable: CompetencyChangeTable = {
+  sprints: [
+    {
+      sprintId: 1,
+      name: "360 Programı",
+      score: 4.31,
+      delta: 0.11,
+      previousCaption: "Kasım'da 4,20",
+      summary: "1 arttı, 1 azaldı",
+      falling: false,
+    },
+    {
+      sprintId: 2,
+      name: "Günlük",
+      score: 3.94,
+      delta: -0.1,
+      previousCaption: "Kasım'da 4,04",
+      summary: "2 yetkinlik azaldı",
+      falling: true,
+    },
+  ],
+  rows: [
+    { competencyId: "c1", name: "Problem çözme", changes: [0.22, -0.1] },
+    { competencyId: "c2", name: "Geri bildirime açıklık", changes: [-0.05, null] },
+  ],
+  maxChange: 0.22,
+};
+
+/** Bir hücrenin HTML'i: satırın (yetkinlik adı) ardındaki n. "cell". */
+function cellOf(html: string, rowName: string, index: number): string {
+  const row = html.slice(html.indexOf(`>${rowName}<`));
+  const cells = row.split('role="cell"').slice(1);
+  return cells[index] ?? "";
+}
+
+describe("CompetencyChangeTableCard", () => {
+  it("header: 'Yetkinlik', sprint name, big score, green ▲ / red ▼ pill and the previous caption", () => {
+    const html = renderToStaticMarkup(<CompetencyChangeTableCard table={competencyTable} />);
+    expect(html).toContain(">Yetkinlik<");
+    expect(html).toContain(">360 Programı<");
+    expect(html).toContain(">4,31<");
+    expect(html).toMatch(
+      /data-trend="up" class="[^"]*var\(--status-success-fg\)_14%[^"]*text-\[var\(--status-success-fg\)\]"><span aria-hidden="true">▲ <\/span>0,11</,
+    );
+    expect(html).toMatch(
+      /data-trend="down" class="[^"]*var\(--status-error-fg\)_14%[^"]*text-\[var\(--status-error-fg\)\]"><span aria-hidden="true">▼ <\/span>0,10</,
+    );
+    expect(html).toContain("Kasım&#x27;da 4,20");
+    expect(html).toContain("Kasım&#x27;da 4,04");
+  });
+
+  it("body: rise draws a green bar to the right with the label on the left; fall the opposite; scaled to the max", () => {
+    const html = renderToStaticMarkup(<CompetencyChangeTableCard table={competencyTable} />);
+    const rise = cellOf(html, "Problem çözme", 0);
+    expect(rise).toContain('data-side="right"');
+    expect(rise).toMatch(/data-bar="right" style="width:50%" class="[^"]*left-1\/2 bg-\[var\(--status-success-fg\)\]/);
+    expect(rise).toMatch(/right-1\/2 mr-2 text-\[var\(--status-success-fg\)\]">\+0,22</);
+
+    const fall = cellOf(html, "Problem çözme", 1);
+    expect(fall).toContain('data-side="left"');
+    // 0,10 ÷ 0,22 ≈ %45,45 → eksenin yarısında %22,7.
+    expect(fall).toMatch(/data-bar="left" style="width:22\.72[0-9]*%" class="[^"]*right-1\/2 bg-\[var\(--status-error-fg\)\]/);
+    expect(fall).toMatch(/left-1\/2 ml-2 text-\[var\(--status-error-fg\)\]">\u22120,10</);
+
+    const missing = cellOf(html, "Geri bildirime açıklık", 1);
+    expect(missing).toContain('data-side="none"');
+    expect(missing).toContain("—");
+    expect(missing).not.toContain("data-bar");
+  });
+
+  it("footer: 'Özet' and each sprint's summary", () => {
+    const html = renderToStaticMarkup(<CompetencyChangeTableCard table={competencyTable} />);
+    expect(html).toContain(">Özet<");
+    expect(html).toContain(">1 arttı, 1 azaldı<");
+    expect(html).toContain(">2 yetkinlik azaldı<");
+  });
+
+  it("the falling sprint's column is tinted red from header to footer; others are not", () => {
+    const html = renderToStaticMarkup(<CompetencyChangeTableCard table={competencyTable} />);
+    // Günlük: başlık + 2 satır + özet = 4 hücre.
+    expect(html.match(/data-falling="true"/g)).toHaveLength(4);
+    expect(html.match(/data-falling="true" class="[^"]*bg-\[color-mix\(in_srgb,var\(--status-error-fg\)_7%,transparent\)\]/g)).toHaveLength(4);
+    expect(cellOf(html, "Problem çözme", 0)).not.toMatch(/^[^>]*data-falling/);
+  });
+
+  it("scrolls horizontally on narrow screens with a minimum width", () => {
+    const html = renderToStaticMarkup(<CompetencyChangeTableCard table={competencyTable} />);
+    expect(html).toContain('class="overflow-x-auto"');
+    expect(html).toContain('style="min-width:31rem"');
+  });
+
+  it("renders nothing without rows or without a table", () => {
+    expect(renderToStaticMarkup(<CompetencyChangeTableCard table={null} />)).toBe("");
+    expect(renderToStaticMarkup(<CompetencyChangeTableCard table={{ ...competencyTable, rows: [] }} />)).toBe("");
+  });
+
+  it("sits below the score cards in the summary section", () => {
+    const html = renderToStaticMarkup(
+      <ResultsSummarySection model={{ ...model, cards: [card({})], competencyChanges: competencyTable }} />,
+    );
+    expect(html.indexOf('aria-label="Yetkinlik değişimi"')).toBeGreaterThan(html.indexOf('aria-label="Sprint puanları"'));
+    expect(renderToStaticMarkup(<ResultsSummarySection model={model} />)).not.toContain("Yetkinlik değişimi");
   });
 });

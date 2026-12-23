@@ -98,6 +98,33 @@ describe("buildOverviewData", () => {
     expect(data?.peopleCount).toBe(3);
   });
 
+  it("yetkinlik puanları: dönem × çizgi × yetkinlik ortalaması, ada göre; puan okunmadıysa alan yok", () => {
+    const base = { iterationId: 11, iterationNames: names, sprints, periods, totals, selectedSprintId: null };
+    expect(buildOverviewData(base)).not.toHaveProperty("competencyRows");
+
+    const data = buildOverviewData({
+      ...base,
+      competencyScores: [
+        { periodId: "p1", competencyId: "c-com", score: 4 },
+        { periodId: "p3a", competencyId: "c-com", score: 4 },
+        { periodId: "p3b", competencyId: "c-com", score: 4.5 },
+        { periodId: "p3a", competencyId: "c-prob", score: null },
+        { periodId: "p4", competencyId: "c-unknown", score: 3 },
+      ],
+      competencies: [
+        { id: "c-com", name: "İletişim" },
+        { id: "c-prob", name: "Problem çözme" },
+      ],
+    });
+    expect(data?.competencyRows).toEqual([
+      { competencyId: "c-unknown", name: "Adı bulunamayan yetkinlik", sprintId: 4, iterationId: 11, average: 3 },
+      { competencyId: "c-com", name: "İletişim", sprintId: 3, iterationId: 10, average: 4 },
+      // Aynı adlı sprintin iki değerlendirmesi birlikte.
+      { competencyId: "c-com", name: "İletişim", sprintId: 3, iterationId: 11, average: 4.25 },
+      { competencyId: "c-prob", name: "Problem çözme", sprintId: 3, iterationId: 11, average: null },
+    ]);
+  });
+
   it("geçmiş dönem gösterilirse sonraki dönemler seyre girmez ama seçicide kalır; kişi sayısı bütün dönem", () => {
     const data = buildOverviewData({
       iterationId: 10,

@@ -390,7 +390,7 @@ export async function loadTeamResults(
           ? deps.listPeriodParticipants(currentPeriodIds)
           : undefined,
       ]);
-      overview = buildOverviewData({
+      const overviewInput: Parameters<typeof buildOverviewData>[0] = {
         iterationId,
         iterationNames: new Map(iterationRowsSchema.parse(rawIterations ?? []).map((row) => [row.id, row.name])),
         sprints: overviewSprints,
@@ -411,7 +411,11 @@ export async function loadTeamResults(
                 .parse(rawParticipants ?? [])
                 .map((row) => ({ periodId: row.period_id, participantId: row.participant_id })),
         selectedSprintId: sprintParam !== null && selectedSprint.id === sprintParam ? sprintParam : null,
-      });
+      };
+      overview = buildOverviewData(overviewInput);
+      // Yetkinlik değişimi tablosu: gösterilen ve önceki dönemin birleşik yetkinlik puanları.
+      const competencyInput = overview ? await loadOverviewCompetencies(overview, scopedPeriods, sprintById, deps) : null;
+      if (competencyInput !== null) overview = buildOverviewData({ ...overviewInput, ...competencyInput });
     }
 
     return {
@@ -434,6 +438,45 @@ export async function loadTeamResults(
   } catch (error) {
     deps.logError?.(error);
     return { ok: false, message: TEAM_RESULTS_MESSAGES.loadFailed };
+  }
+}
+
+/**
+ * Sonuçlar özetinin yetkinlik değişimi tablosu: gösterilen ve bir önceki dönemin (iterasyon) yayımlanmış sprint
+ * dönemlerinin birleşik yetkinlik satırları (participant_results, rater_type ve rater_id boş; Program geneliyle aynı
+ * okuma) ve yetkinlik adları. Önceki dönem yoksa okunmaz (null). Okuma hatası sayfayı düşürmez: kaydedilir, tablo
+ * gösterilmez.
+ */
+async function loadOverviewCompetencies(
+  overview: ResultsOverviewData,
+  periods: readonly { id: string; sprintId: number }[],
+  sprintById: ReadonlyMap<number, { iteration_id?: number | null }>,
+  deps: LoadTeamResultsDeps,
+): Promise<{
+  competencyScores: { periodId: string; competencyId: string; score: number | null }[];
+  competencies: { id: string; name: string }[];
+} | null> {
+  const previous = overview.periods.at(-2);
+  if (previous === undefined) return null;
+  const iterationIds = new Set([overview.iterationId, previous.iterationId]);
+  const periodIds = periods
+    .filter((p) => iterationIds.has(sprintById.get(p.sprintId)?.iteration_id ?? Number.NaN))
+    .map((p) => p.id);
+  if (periodIds.length === 0) return null;
+  try {
+    const results = participantResultRowsSchema
+      .parse(await deps.listProgramParticipantResults(periodIds))
+      .flatMap((r) =>
+        r.rater_type === null && r.rater_id === null && r.competency_id !== null
+          ? [{ periodId: r.period_id, competencyId: r.competency_id, score: r.avg_score }]
+          : [],
+      );
+    const ids = [...new Set(results.map((r) => r.competencyId))];
+    const competencies = ids.length === 0 ? [] : competencyRowsSchema.parse(await deps.listCompetencies(ids));
+    return { competencyScores: results, competencies };
+  } catch (error) {
+    deps.logError?.(error);
+    return null;
   }
 }
 

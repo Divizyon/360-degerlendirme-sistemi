@@ -65,6 +65,39 @@ describe("SAMPLE_RESULTS_SUMMARY", () => {
     }
   });
 
+  it("competency change table: 6 competencies, the designed changes and summaries; header equals the cards", () => {
+    const table = sample.competencyChanges;
+    expect(table).not.toBeNull();
+    if (table === null) return;
+    expect(table.sprints.map((sprint) => sprint.name)).toEqual(["360 Programı", "İzleme", "Marketplace", "Günlük"]);
+    expect(table.rows.map((row) => [row.name, ...row.changes.map((change) => formatSignedDelta(change ?? Number.NaN))])).toEqual([
+      ["Problem çözme", "+0,22", "+0,10", "+0,25", "+0,05"],
+      ["İletişim", "+0,20", "+0,05", "+0,22", "\u22120,10"],
+      ["Takım çalışması", "+0,15", "+0,08", "+0,18", "\u22120,05"],
+      ["Sorumluluk alma", "+0,10", "+0,12", "+0,09", "\u22120,15"],
+      ["Teknik yetkinlik", "+0,05", "\u22120,02", "+0,08", "\u22120,04"],
+      ["Geri bildirime açıklık", "\u22120,05", "\u22120,04", "+0,02", "\u22120,31"],
+    ]);
+    expect(table.sprints.map((sprint) => sprint.summary)).toEqual([
+      "5 arttı, 1 azaldı",
+      "4 arttı, 2 azaldı",
+      "6 yetkinlik arttı",
+      "1 arttı, 5 azaldı",
+    ]);
+    expect(table.maxChange).toBe(0.31);
+    expect(table.sprints.map((sprint) => [formatScore(sprint.score ?? 0), sprint.previousCaption, sprint.falling])).toEqual([
+      ["4,31", "Kasım'da 4,20", false],
+      ["4,08", "Kasım'da 4,03", false],
+      ["4,19", "Kasım'da 4,05", false],
+      ["3,94", "Kasım'da 4,04", true],
+    ]);
+    sample.cards.forEach((card, index) => {
+      expect(table.sprints[index].sprintId).toBe(card.sprintId);
+      expect(table.sprints[index].score).toBe(card.score);
+      expect(table.sprints[index].delta).toBe(card.delta);
+    });
+  });
+
   it("does not point at real sprints or periods", () => {
     for (const column of [...sample.columns, ...sample.cards]) {
       expect(column.href).toBeNull();

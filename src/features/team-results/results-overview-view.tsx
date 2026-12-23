@@ -1,10 +1,11 @@
 // Sonuçlar sayfasının "Sprint sonuçları" özeti (086, CU-z8r3febjb0). Yukarıdan aşağıya: özet satırı (çok büyük genel
 // puan ortalaması, önceki döneme göre fark; sağda katılım ve ilerleme çubuğu), büyük kart (veriden üretilen başlık,
-// alt yazı, ince dikey çizgilerle ayrılmış sprint sütunları) ve altında sprint puan kartları. Server Component; hesaplar results-overview.ts'deki
+// alt yazı, ince dikey çizgilerle ayrılmış sprint sütunları), altında sprint puan kartları ve yetkinlik değişimi tablosu. Server Component; hesaplar results-overview.ts'deki
 // buildResultsSummaryModel'de, burada yalnız gösterim.
 import { MeterBar } from "@/components/ui-kit/meter-bar";
 import { cn } from "@/lib/utils";
 
+import { CompetencyChangeTableCard } from "./competency-change-table";
 import { formatScore, formatSignedDelta, type ResultsSummaryModel } from "./results-overview";
 import { SprintScoreCard } from "./sprint-score-card";
 import { SprintSparkColumn } from "./sprint-spark-column";
@@ -115,6 +116,7 @@ export function ResultsSummarySection({ model }: { model: ResultsSummaryModel })
       <ResultsSummaryRow model={model} />
       <SprintSummaryCard model={model} />
       <SprintScoreCards model={model} />
+      <CompetencyChangeTableCard table={model.competencyChanges} />
     </div>
   );
 }
